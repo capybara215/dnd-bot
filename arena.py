@@ -11,6 +11,7 @@ from utils import (
     active_buff, apply_buffs_start_of_turn, tick_buffs_after_enemy, format_breakdown,
 )
 from forest import is_gathering
+from pvp import is_in_pvp
 
 
 def hp_line(hp, max_hp):
@@ -218,6 +219,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -240,6 +244,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -256,6 +263,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -271,6 +281,9 @@ def register(dp):
     async def cb_crossbow(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         if p is None:
@@ -290,6 +303,9 @@ def register(dp):
     async def cb_spear(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         if p is None:
@@ -322,6 +338,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -350,6 +369,9 @@ def register(dp):
     async def cb_flee(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         if p is None:
