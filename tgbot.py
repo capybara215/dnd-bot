@@ -26,6 +26,8 @@ import forest
 import book
 import cauldron
 import pvp
+import admin_panel
+
 
 logging.basicConfig(level=logging.INFO)
 
@@ -45,6 +47,7 @@ forest.register(dp)
 book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
+admin_panel.register(dp)
 
 awaiting_name = set()
 
