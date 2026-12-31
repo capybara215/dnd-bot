@@ -12,9 +12,14 @@ def inventory_kb(p):
     counts = Counter(p["inventory"])
     for item, count in counts.items():
         w = WEAPONS.get(item, {})
-        icon = "🧪" if w.get("type") == "consumable" else "🗡"
+        if w.get("type") == "consumable":
+            icon = "🧪"
+        elif w.get("type") == "relic" or w.get("relic"):
+            icon = "🔮"
+        else:
+            icon = "🗡"
         suffix = f" x{count}" if count > 1 else ""
-        equipped = " ✅" if p.get("weapon") == item else ""
+        equipped = " ✅" if p.get("weapon") == item or p.get("relic") == item else ""
         rows.append([InlineKeyboardButton(
             text=f"{icon} {item}{suffix}{equipped}",
             callback_data=f"inv:item:{item}",
@@ -25,10 +30,10 @@ def inventory_kb(p):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def item_text(item, count):
+def item_text(item, count, p):
     w = WEAPONS[item]
     lines = []
-    if w["type"] == "weapon":
+    if w.get("type") == "weapon" and not w.get("relic"):
         lines.append(f"🗡 {item}")
         lines.append(f"Урон: {w['dmg_min']}–{w['dmg_max']}")
         lines.append(f"Крит: {w['crit_min']}–{w['crit_max']}")
@@ -37,6 +42,15 @@ def item_text(item, count):
             lines.append("Особое: «Мощный выстрел» — гарантированный крит, пропуск следующего хода")
         if "price" in w:
             lines.append(f"Цена: {w['price']}g")
+    elif w.get("type") == "relic" or w.get("relic"):
+        lines.append(f"🔮 {item}")
+        if "desc" in w:
+            lines.append(w["desc"])
+        if "sell_price" in w:
+            lines.append(f"Цена продажи: {w['sell_price']}g")
+        if item == "Каменный посох":
+            lines.append(f"Цикличный камень: {p.get('staff_cyclic') or 'пусто'}")
+            lines.append(f"Драгоценный камень: {p.get('staff_gem') or 'пусто'}")
     else:
         lines.append(f"🧪 {item} (x{count})")
         if w.get("effect") == "heal":
@@ -57,7 +71,41 @@ def item_kb(p, item):
             rows.append([InlineKeyboardButton(text="✅ Экипировано", callback_data="inv:equipped")])
         else:
             rows.append([InlineKeyboardButton(text="Экипировать", callback_data=f"inv:equip:{item}")])
+        if item == "Каменный посох":
+            rows.append([InlineKeyboardButton(text="🪄 Снарядить", callback_data="inv:staff")])
+    elif w.get("type") == "relic":
+        if item == "Амулет антизелени":
+            if p.get("relic") == item:
+                rows.append([InlineKeyboardButton(text="✅ Экипировано", callback_data="inv:equipped")])
+            else:
+                rows.append([InlineKeyboardButton(text="Экипировать", callback_data=f"inv:equip:{item}")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="inventory")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def staff_text(p):
+    cyclic = p.get("staff_cyclic") or "пусто"
+    gem = p.get("staff_gem") or "пусто"
+    return f"🪄 Снаряжение посоха\nЦикличный камень: {cyclic}\nДрагоценный камень: {gem}"
+
+
+def staff_kb(p):
+    rows = []
+    if p.get("staff_cyclic"):
+        rows.append([InlineKeyboardButton(text=f"Вытащить {p['staff_cyclic']}", callback_data="inv:staff:remove:cyclic")])
+    else:
+        for item in p["inventory"]:
+            w = WEAPONS.get(item, {})
+            if w.get("subtype") == "cyclic":
+                rows.append([InlineKeyboardButton(text=f"Вставить {item}", callback_data=f"inv:staff:insert:cyclic:{item}")])
+    if p.get("staff_gem"):
+        rows.append([InlineKeyboardButton(text=f"Вытащить {p['staff_gem']}", callback_data="inv:staff:remove:gem")])
+    else:
+        for item in p["inventory"]:
+            w = WEAPONS.get(item, {})
+            if w.get("subtype") == "gem":
+                rows.append([InlineKeyboardButton(text=f"Вставить {item}", callback_data=f"inv:staff:insert:gem:{item}")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="inv:item:Каменный посох")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -83,7 +131,7 @@ def register(dp):
             return
         count = p["inventory"].count(item)
         await callback.answer()
-        await safe_edit(callback.message, item_text(item, count), item_kb(p, item))
+        await safe_edit(callback.message, item_text(item, count, p), item_kb(p, item))
 
     @dp.callback_query(F.data.startswith("inv:equip:"))
     async def cb_equip(callback: CallbackQuery):
@@ -95,14 +143,97 @@ def register(dp):
         if item not in p["inventory"] or item not in WEAPONS:
             await callback.answer("Предмет не найден", show_alert=True)
             return
-        if WEAPONS[item].get("type") != "weapon":
-            await callback.answer("Это не оружие", show_alert=True)
+        w = WEAPONS[item]
+        if w.get("type") == "weapon":
+            p["weapon"] = item
+        elif item == "Амулет антизелени":
+            p["relic"] = item
+        else:
+            await callback.answer("Это нельзя экипировать", show_alert=True)
             return
-        p["weapon"] = item
         save_players()
         await callback.answer(f"Экипировано: {item}")
         count = p["inventory"].count(item)
-        await safe_edit(callback.message, item_text(item, count), item_kb(p, item))
+        await safe_edit(callback.message, item_text(item, count, p), item_kb(p, item))
+
+    @dp.callback_query(F.data == "inv:staff")
+    async def cb_staff(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        if "Каменный посох" not in p["inventory"]:
+            await callback.answer("Посох не в инвентаре", show_alert=True)
+            return
+        await callback.answer()
+        await safe_edit(callback.message, staff_text(p), staff_kb(p))
+
+    @dp.callback_query(F.data.startswith("inv:staff:insert:cyclic:"))
+    async def cb_staff_insert_cyclic(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        item = callback.data.split(":")[-1]
+        if item not in p["inventory"] or WEAPONS.get(item, {}).get("subtype") != "cyclic":
+            await callback.answer("Нет такого камня", show_alert=True)
+            return
+        p["staff_cyclic"] = item
+        p["inventory"].remove(item)
+        save_players()
+        await callback.answer(f"Вставлено: {item}")
+        await safe_edit(callback.message, staff_text(p), staff_kb(p))
+
+    @dp.callback_query(F.data.startswith("inv:staff:insert:gem:"))
+    async def cb_staff_insert_gem(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        item = callback.data.split(":")[-1]
+        if item not in p["inventory"] or WEAPONS.get(item, {}).get("subtype") != "gem":
+            await callback.answer("Нет такого камня", show_alert=True)
+            return
+        if p.get("staff_gem"):
+            await callback.answer("Слот занят", show_alert=True)
+            return
+        p["staff_gem"] = item
+        p["inventory"].remove(item)
+        save_players()
+        await callback.answer(f"Вставлено: {item}")
+        await safe_edit(callback.message, staff_text(p), staff_kb(p))
+
+    @dp.callback_query(F.data == "inv:staff:remove:cyclic")
+    async def cb_staff_remove_cyclic(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        item = p.get("staff_cyclic")
+        if not item:
+            await callback.answer("Пусто", show_alert=True)
+            return
+        p["inventory"].append(item)
+        p["staff_cyclic"] = None
+        save_players()
+        await callback.answer(f"Вытащено: {item}")
+        await safe_edit(callback.message, staff_text(p), staff_kb(p))
+
+    @dp.callback_query(F.data == "inv:staff:remove:gem")
+    async def cb_staff_remove_gem(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        item = p.get("staff_gem")
+        if not item:
+            await callback.answer("Пусто", show_alert=True)
+            return
+        p["inventory"].append(item)
+        p["staff_gem"] = None
+        save_players()
+        await callback.answer(f"Вытащено: {item}")
+        await safe_edit(callback.message, staff_text(p), staff_kb(p))
 
     @dp.callback_query(F.data == "inv:equipped")
     async def cb_equipped(callback: CallbackQuery):
