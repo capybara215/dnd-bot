@@ -20,6 +20,7 @@ import top
 import locations
 import inventory
 import dungeon
+import admin
 
 logging.basicConfig(level=logging.INFO)
 
@@ -34,6 +35,7 @@ top.register(dp)
 locations.register(dp)
 inventory.register(dp)
 dungeon.register(dp)
+admin.register(dp)
 
 awaiting_name = set()
 
@@ -51,7 +53,7 @@ async def cmd_start(message: Message):
     save_players()
     await message.answer(
         f"С возвращением, {p['name']}! Выбери действие:",
-        reply_markup=main_menu_kb(),
+        reply_markup=main_menu_kb(message.from_user.id),
     )
 
 
@@ -64,7 +66,7 @@ async def cmd_menu(message: Message):
     if is_dead(p, message.from_user.id):
         await message.answer(f"Ты погиб. Подожди {dead_remaining(p, message.from_user.id)} секунд.")
         return
-    await message.answer("Главное меню:", reply_markup=main_menu_kb())
+    await message.answer("Главное меню:", reply_markup=main_menu_kb(message.from_user.id))
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
@@ -80,7 +82,7 @@ async def handle_name(message: Message):
     save_players()
     await message.answer(
         f"Добро пожаловать, {name}! Выбери действие:",
-        reply_markup=main_menu_kb(),
+        reply_markup=main_menu_kb(message.from_user.id),
     )
 
 
@@ -91,7 +93,7 @@ async def cb_menu(callback: CallbackQuery):
         await callback.answer("Сначала /start", show_alert=True)
         return
     await callback.answer()
-    await safe_edit(callback.message, "Главное меню. Выбери действие:", main_menu_kb())
+    await safe_edit(callback.message, "Главное меню. Выбери действие:", main_menu_kb(callback.from_user.id))
 
 
 async def main():
