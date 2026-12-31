@@ -1,10 +1,10 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
-from data import WEAPONS, LOCATIONS
+from data import WEAPONS, LOCATIONS, DEV_USER_ID
 
 
-def main_menu_kb():
-    return InlineKeyboardMarkup(inline_keyboard=[
+def main_menu_kb(user_id=None):
+    rows = [
         [InlineKeyboardButton(text="⚔️ Арена", callback_data="arena"),
          InlineKeyboardButton(text="🛒 Магазин", callback_data="shop")],
         [InlineKeyboardButton(text="🗺 Локации", callback_data="locations"),
@@ -12,7 +12,10 @@ def main_menu_kb():
         [InlineKeyboardButton(text="🎒 Инвентарь", callback_data="inventory"),
          InlineKeyboardButton(text="📊 Статистика", callback_data="stats")],
         [InlineKeyboardButton(text="🏆 Топ", callback_data="top")],
-    ])
+    ]
+    if user_id == DEV_USER_ID:
+        rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def back_kb():
