@@ -181,6 +181,7 @@ def default_player(name: str):
         "_uid": None,
         "known_recipes": [],
         "cauldron": {},
+        "bot_msgs": [],
         "quest": {
             "name": "Убить гоблина", "target": "Гоблин",
             "goal": 1, "progress": 0, "done": False,
@@ -239,6 +240,7 @@ def load_players():
             p.setdefault("buffs", [])
             p.setdefault("known_recipes", [])
             p.setdefault("cauldron", {})
+            p.setdefault("bot_msgs", [])
             if "staff_gems" in p and p["staff_gems"]:
                 if not p.get("staff_gem"):
                     p["staff_gem"] = p["staff_gems"][0]
@@ -262,3 +264,24 @@ def save_players():
                 raise
             time.sleep(delay)
             delay *= 2
+
+
+def track_msg(p, msg):
+    if p is None or msg is None:
+        return
+    p.setdefault("bot_msgs", []).append(msg.message_id)
+    if len(p["bot_msgs"]) > 50:
+        p["bot_msgs"] = p["bot_msgs"][-50:]
+
+
+async def clear_bot_msgs(bot, p, chat_id):
+    if p is None:
+        return
+    ids = p.get("bot_msgs", [])
+    for mid in ids:
+        try:
+            await bot.delete_message(chat_id, mid)
+        except Exception:
+            pass
+    p["bot_msgs"] = []
+    save_players()
