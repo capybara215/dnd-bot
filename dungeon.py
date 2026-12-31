@@ -113,7 +113,6 @@ def generate_dungeon(user_id, level, location):
         rooms[base]["neighbors"][(dx, dy)] = (nx, ny)
         rooms[(nx, ny)]["neighbors"][(-dx, -dy)] = base
 
-    # назначаем роли комнатам (кроме стартовой)
     relic_room = None
     for pos, room in rooms.items():
         if pos == start:
@@ -121,7 +120,15 @@ def generate_dungeon(user_id, level, location):
         rtype = roll_room_type()
         if rtype == "relic" and relic_room is None:
             room["relic"] = True
-            room["loot"] = "Мешок с золотом"
+            r = random.random()
+            if r < 0.5:
+                room["loot"] = "Мешок с золотом"
+            elif r < 0.6:
+                room["loot"] = random.choice(["Лунный камень", "Солнечный камень"])
+            elif r < 0.75:
+                room["loot"] = random.choice(["Изумруд", "Рубин", "Топаз", "Аметист", "Янтарь", "Сапфир", "Гранат"])
+            else:
+                room["loot"] = random.choice(["Каменный посох", "Амулет антизелени"])
             relic_room = pos
         elif rtype in ("enemy", "enemy_loot"):
             room["cleared"] = False
@@ -130,12 +137,10 @@ def generate_dungeon(user_id, level, location):
         elif rtype == "enemy_loot":
             room["loot"] = random.choice(LOOT_POOL)
 
-    # собираем список комнат под врагов
     enemy_names = [n for n in ENEMIES if n in LOCATIONS[location]["enemies"]]
     if not enemy_names:
         enemy_names = list(ENEMIES.keys())
 
-    # комнаты рядом с реликвией получают усиленный бюджет
     adjacent_to_relic = set()
     if relic_room:
         for (dx, dy), nb in rooms[relic_room]["neighbors"].items():
@@ -145,23 +150,12 @@ def generate_dungeon(user_id, level, location):
     random.shuffle(enemy_rooms)
     for pos in enemy_rooms:
         room = rooms[pos]
-        rtype = "enemy" if room["enemies"] else None
-        # определяем, должна ли тут быть комната с врагом
-        is_enemy_room = False
         if room["relic"]:
             continue
-        if rtype == "enemy":
-            is_enemy_room = True
-        else:
-            # проверяем по флагу cleared: если cleared False и не реликвия — враг
-            if not room["cleared"]:
-                is_enemy_room = True
-        if not is_enemy_room:
+        if room["cleared"]:
             continue
-        # бюджет на комнату
         mult = 2 if pos in adjacent_to_relic else 1
         room_budget = 4 * mult + (1 if room["loot"] else 0)
-        # выбираем врагов, пока хватает бюджета
         while room_budget > 0:
             affordable = [n for n in enemy_names if ENEMIES[n]["cost"] <= room_budget]
             if not affordable:
@@ -176,7 +170,6 @@ def generate_dungeon(user_id, level, location):
         if room["enemies"]:
             room["cleared"] = False
 
-    # если реликвия есть, но соседи пустые — добавим сильного врага
     if relic_room:
         strong = sorted(enemy_names, key=lambda n: ENEMIES[n]["cost"], reverse=True)
         for nb in adjacent_to_relic:
@@ -333,7 +326,7 @@ def room_text(dungeon):
     elif room["cleared"]:
         lines.append("Комната зачищена.")
     if room["relic"]:
-        lines.append("Здесь реликвия! (пока это мешок с золотом)")
+        lines.append("Здесь реликвия!")
     if room["loot"]:
         lines.append(f"Лут: {room['loot']}")
     return "\n".join(lines)
@@ -383,14 +376,6 @@ def current_enemy(room):
     return None
 
 
-async def delete_prev_dungeon_msg(bot, dungeon):
-    if dungeon and dungeon.get("msg_id"):
-        try:
-            await bot.delete_message(dungeon.get("chat_id"), dungeon["msg_id"])
-        except Exception:
-            pass
-
-
 async def send_dungeon(callback, user_id):
     d = active_dungeons.get(user_id)
     if d is None:
@@ -416,6 +401,8 @@ async def send_dungeon(callback, user_id):
 
 
 def enemy_counterattack(p, enemy):
+    if p.get("weapon") == "Каменный посох" and p.get("staff_gem") == "Аметист" and random.random() < 0.1:
+        return "Аметист заблокировал удар!", False
     e_dmg, e_crit = roll_enemy_attack(enemy)
     p["hp"] -= e_dmg
     prefix = "💥 КРИТ! " if e_crit else ""
@@ -444,24 +431,54 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
             active_dungeons.pop(p["_uid"], None)
             return "Ты пропустил ход.\n" + line, main_menu_kb(), True
         return f"Ты пропустил ход.\n{line}", battle_kb(p), False
+
     use_crit = guaranteed_crit or p.get("next_crit", False)
-    dmg, p_crit = roll_player_attack(p, guaranteed_crit=use_crit)
+    dmg, p_crit = roll_player_attack(p, target=enemy, guaranteed_crit=use_crit)
     p["next_crit"] = False
     enemy["hp"] -= dmg
     if enemy["hp"] < 0:
         enemy["hp"] = 0
     prefix = "💥 КРИТ! " if p_crit else ""
+
+    if p.get("staff_gem") == "Рубин":
+        for other in room["enemies"]:
+            if other is not enemy and other["hp"] > 0:
+                other["hp"] -= int(enemy["max_hp"] * 0.1)
+                if other["hp"] < 0:
+                    other["hp"] = 0
+
+    if p.get("staff_gem") == "Янтарь" and random.random() < 0.1:
+        enemy["vulnerable"] = True
+
     if enemy["hp"] <= 0:
         p["kills"] += 1
-        p["gold"] += 20
-        p["xp"] += 30
+        gold, xp = 20, 30
+        if p.get("staff_gem") == "Топаз":
+            gold *= 2
+        p["gold"] += gold
+        p["xp"] += xp
+
+        if p.get("staff_gem") == "Сапфир":
+            candidates = []
+            for r in d["rooms"].values():
+                for e in r["enemies"]:
+                    if e["hp"] > 0 and e is not enemy:
+                        candidates.append(e)
+            if candidates:
+                target = random.choice(candidates)
+                dmg2, _ = roll_player_attack(p, target=target, guaranteed_crit=True)
+                target["hp"] -= dmg2
+                if target["hp"] < 0:
+                    target["hp"] = 0
+
         next_enemy = current_enemy(room)
         if next_enemy is None:
             room["cleared"] = True
             save_players()
-            return f"{prefix}Ты победил {enemy['name']}! +20 золота, +30 XP.\nКомната зачищена.", room_kb(d), False
+            return f"{prefix}Ты победил {enemy['name']}! +{gold} золота, +{xp} XP.\nКомната зачищена.", room_kb(d), False
         save_players()
-        return f"{prefix}Ты победил {enemy['name']}! +20 золота, +30 XP.\nОстался враг: {next_enemy['name']}.", battle_kb(p), False
+        return f"{prefix}Ты победил {enemy['name']}! +{gold} золота, +{xp} XP.\nОстался враг: {next_enemy['name']}.", battle_kb(p), False
+
     line, dead = enemy_counterattack(p, enemy)
     if dead:
         active_dungeons.pop(p["_uid"], None)
@@ -650,4 +667,4 @@ def register(dp):
                 reply_markup=kb,
             )
         else:
-             await send_dungeon(callback, callback.from_user.id)
+            await send_dungeon(callback, callback.from_user.id)
