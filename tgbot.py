@@ -11,6 +11,7 @@ from data import (
 )
 from keyboards import main_menu_kb
 from utils import safe_edit
+from forest import is_gathering
 
 import stats
 import shop
@@ -21,6 +22,9 @@ import locations
 import inventory
 import dungeon
 import admin
+import forest
+import book
+import cauldron
 
 logging.basicConfig(level=logging.INFO)
 
@@ -36,6 +40,9 @@ locations.register(dp)
 inventory.register(dp)
 dungeon.register(dp)
 admin.register(dp)
+forest.register(dp)
+book.register(dp)
+cauldron.register(dp)
 
 awaiting_name = set()
 
@@ -88,6 +95,9 @@ async def handle_name(message: Message):
 
 @dp.callback_query(F.data == "menu")
 async def cb_menu(callback: CallbackQuery):
+    if is_gathering(callback.from_user.id):
+        await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+        return
     p = get_player(callback.from_user.id)
     if p is None:
         await callback.answer("Сначала /start", show_alert=True)
