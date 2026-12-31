@@ -136,3 +136,6 @@ def pvp_hit_kb():
         [InlineKeyboardButton(text="⚔️ Торс", callback_data="pvp_hit:торс")],
         [InlineKeyboardButton(text="⚔️ Ноги", callback_data="pvp_hit:ноги")],
     ])
+if user_id == DEV_USER_ID:
+    rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
+    rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="adm_panel")])
