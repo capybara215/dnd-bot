@@ -47,26 +47,33 @@ def load_icon_fixed(name, w, h):
     return None
 
 
-ICON_PLAYER = load_icon("player.png", 48)
-ICON_ENEMY_FALLBACK = load_icon("enemy.png", 40)
-ICON_LOOT = load_icon("loot.png", 28)
-ICON_ROOM = load_icon("room.png", 120)
-ICON_ROOM_FOG = load_icon("room_fog.png", 120)
-ICON_ROOM_ENEMY = load_icon("room_enemy.png", 120)
-ICON_ROOM_RELIC = load_icon("room_relic.png", 120)
-ICON_STAR = load_icon("star.png", 28)
+# --- размеры иконок (уменьшены) ---
+ROOM_ICON_SIZE = 90
+PLAYER_ICON_SIZE = 34
+ENEMY_ICON_SIZE = 28
+LOOT_ICON_SIZE = 20
+STAR_ICON_SIZE = 20
+
+ICON_PLAYER = load_icon("player.png", PLAYER_ICON_SIZE)
+ICON_ENEMY_FALLBACK = load_icon("enemy.png", ENEMY_ICON_SIZE)
+ICON_LOOT = load_icon("loot.png", LOOT_ICON_SIZE)
+ICON_ROOM = load_icon("room.png", ROOM_ICON_SIZE)
+ICON_ROOM_FOG = load_icon("room_fog.png", ROOM_ICON_SIZE)
+ICON_ROOM_ENEMY = load_icon("room_enemy.png", ROOM_ICON_SIZE)
+ICON_ROOM_RELIC = load_icon("room_relic.png", ROOM_ICON_SIZE)
+ICON_STAR = load_icon("star.png", STAR_ICON_SIZE)
 BACKGROUND = load_icon("background.png")
 
-CORR_H = load_icon_fixed("corridor_h.png", 120, 40)
-CORR_V = load_icon_fixed("corridor_v.png", 40, 120)
+CORR_H = load_icon("corridor_h.png")
+CORR_V = load_icon("corridor_v.png")
 
 ENEMY_ICONS = {
-    "Гоблин": load_icon("enemy_goblin.png", 40),
-    "Скелет": load_icon("enemy_skeleton.png", 40),
-    "Волк": load_icon("enemy_wolf.png", 40),
-    "Орк": load_icon("enemy_orc.png", 40),
-    "Огр": load_icon("enemy_ogre.png", 40),
-    "Тёмный маг": load_icon("enemy_mage.png", 40),
+    "Гоблин": load_icon("enemy_goblin.png", ENEMY_ICON_SIZE),
+    "Скелет": load_icon("enemy_skeleton.png", ENEMY_ICON_SIZE),
+    "Волк": load_icon("enemy_wolf.png", ENEMY_ICON_SIZE),
+    "Орк": load_icon("enemy_orc.png", ENEMY_ICON_SIZE),
+    "Огр": load_icon("enemy_ogre.png", ENEMY_ICON_SIZE),
+    "Тёмный маг": load_icon("enemy_mage.png", ENEMY_ICON_SIZE),
 }
 
 
@@ -215,13 +222,13 @@ def paste_icon(img, icon, cx, cy):
     img.paste(icon, (cx - w // 2, cy - h // 2), icon)
 
 
-def draw_hp_bar(d, x, y, hp, max_hp, width=80):
+def draw_hp_bar(d, x, y, hp, max_hp, width=60):
     ratio = max(0, min(1, hp / max_hp if max_hp else 0))
-    d.rectangle([x, y, x + width, y + 10], outline="black", width=2)
+    d.rectangle([x, y, x + width, y + 8], outline="black", width=1)
     fill = int(width * ratio)
     color = (60, 180, 60) if ratio > 0.5 else ((200, 180, 40) if ratio > 0.25 else (200, 60, 60))
-    d.rectangle([x + 2, y + 2, x + 2 + (fill - 4 if fill > 4 else 0), y + 8], fill=color)
-    d.text((x, y - 14), f"{hp}/{max_hp}", fill="black")
+    d.rectangle([x + 1, y + 1, x + 1 + (fill - 2 if fill > 2 else 0), y + 7], fill=color)
+    d.text((x, y - 11), f"{hp}/{max_hp}", fill="black")
 
 
 def all_cleared(dungeon):
@@ -235,7 +242,7 @@ def all_cleared(dungeon):
 
 def render_map(dungeon, player=None):
     size = dungeon.get("size", 3)
-    cell = 120 if size == 5 else 160
+    cell = 100 if size == 5 else 140
     canvas_size = size * cell
     if BACKGROUND:
         bg = BACKGROUND.copy().resize((canvas_size, canvas_size))
@@ -245,29 +252,11 @@ def render_map(dungeon, player=None):
     d = ImageDraw.Draw(img)
     rooms = dungeon["rooms"]
 
-    # коридоры
-    for pos, room in rooms.items():
-        x, y = pos
-        cx, cy = x * cell + cell // 2, y * cell + cell // 2
-        for (dx, dy), nb in room["neighbors"].items():
-            nx, ny = nb
-            ncx, ncy = nx * cell + cell // 2, ny * cell + cell // 2
-            if abs(dx) == 1:
-                icon = CORR_H
-            elif abs(dy) == 1:
-                icon = CORR_V
-            else:
-                continue
-            if icon:
-                paste_icon(img, icon, (cx + ncx) // 2, (cy + ncy) // 2)
-            else:
-                d.line([cx, cy, ncx, ncy], fill="black", width=8)
-
     # комнаты
     for pos, room in rooms.items():
         x, y = pos
-        x0, y0 = x * cell + 20, y * cell + 20
-        x1, y1 = x0 + cell - 40, y0 + cell - 40
+        x0, y0 = x * cell + 15, y * cell + 15
+        x1, y1 = x0 + cell - 30, y0 + cell - 30
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
 
         if not room["visited"]:
@@ -292,40 +281,66 @@ def render_map(dungeon, player=None):
                 color = (235, 235, 235)
             d.rectangle([x0, y0, x1, y1], fill=color, outline="black", width=3)
 
+    # коридоры поверх комнат, серым как туман
+    corr_thickness = max(12, cell // 10)
+    corr_length = cell - 30
+    for pos, room in rooms.items():
+        x, y = pos
+        cx, cy = x * cell + cell // 2, y * cell + cell // 2
+        for (dx, dy), nb in room["neighbors"].items():
+            nx, ny = nb
+            ncx, ncy = nx * cell + cell // 2, ny * cell + cell // 2
+            mx, my = (cx + ncx) // 2, (cy + ncy) // 2
+            if abs(dx) == 1:
+                icon = CORR_H
+                if icon:
+                    resized = icon.resize((corr_length, corr_thickness))
+                    paste_icon(img, resized, mx, my)
+                else:
+                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
+            elif abs(dy) == 1:
+                icon = CORR_V
+                if icon:
+                    resized = icon.resize((corr_thickness, corr_length))
+                    paste_icon(img, resized, mx, my)
+                else:
+                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
+
     # враги, лут, игрок
     for pos, room in rooms.items():
         if not room["visited"]:
             continue
         x, y = pos
-        x0, y0 = x * cell + 20, y * cell + 20
-        x1, y1 = x0 + cell - 40, y0 + cell - 40
+        x0, y0 = x * cell + 15, y * cell + 15
+        x1, y1 = x0 + cell - 30, y0 + cell - 30
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
 
         if room["enemies"] and not room["cleared"]:
             n = len(room["enemies"])
+            spacing = 28
             for i, e in enumerate(room["enemies"]):
-                ex = cx - 20 * (n - 1) + i * 40
-                ey = y0 + 28
+                ex = cx - spacing * (n - 1) + i * spacing * 2
+                ey = y0 + 22
                 icon = enemy_icon(e["name"])
                 if icon:
                     paste_icon(img, icon, ex, ey)
                 else:
-                    d.rectangle([ex - 14, ey - 14, ex + 14, ey + 14], fill=(200, 60, 60), outline="black")
-                draw_hp_bar(d, ex - 30, ey + 30, e["hp"], e["max_hp"], width=60)
+                    d.rectangle([ex - 10, ey - 10, ex + 10, ey + 10], fill=(200, 60, 60), outline="black")
+                draw_hp_bar(d, ex - 25, ey + 22, e["hp"], e["max_hp"], width=50)
 
         if room["loot"]:
-            paste_icon(img, ICON_LOOT, x1 - 16, y1 - 16)
+            paste_icon(img, ICON_LOOT, x1 - 12, y1 - 12)
             if ICON_STAR:
-                paste_icon(img, ICON_STAR, x1 - 16, y0 + 16)
+                paste_icon(img, ICON_STAR, x1 - 12, y0 + 12)
 
         if pos == dungeon["pos"]:
-            paste_icon(img, ICON_PLAYER, cx, cy + 20)
+            paste_icon(img, ICON_PLAYER, cx, cy + 16)
 
     if all_cleared(dungeon) and ICON_STAR:
-        paste_icon(img, ICON_STAR, canvas_size - 24, canvas_size - 24)
+        paste_icon(img, ICON_STAR, canvas_size - 18, canvas_size - 18)
 
     if player:
-        draw_hp_bar(d, 10, canvas_size - 24, player["hp"], player["max_hp"], width=160)
+        draw_hp_bar(d, 8, canvas_size - 18, player["hp"], player["max_hp"], width=120)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
