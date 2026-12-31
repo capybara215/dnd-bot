@@ -41,45 +41,71 @@ def active_buff(p, buff_type):
 
 
 def roll_player_attack(p, target=None, guaranteed_crit=False):
+    """
+    Возвращает (итоговый урон, был ли крит, список слагаемых).
+    Список слагаемых — строки вида "💎⚪ гранат +5".
+    """
     weapon = p.get("weapon")
     is_crit = False
+    parts = []
+
+    # база
+    base_dmg = p["attack"]
 
     if weapon == "Каменный посох":
         if p.get("staff_cyclic"):
-            base = roll_cyclic_damage(p["staff_cyclic"])
+            cyc = roll_cyclic_damage(p["staff_cyclic"])
             is_crit = guaranteed_crit or (random.random() < 0.2)
             if is_crit:
-                base *= 2
-            dmg = p["attack"] + base
+                cyc *= 2
+                parts.append(f"💥 крит ×2")
+            parts.append(f"💎 {p['staff_cyclic']} +{cyc}")
+            dmg = base_dmg + cyc
         else:
-            dmg = p["attack"]
+            dmg = base_dmg
     elif weapon:
         w = WEAPONS[weapon]
         is_crit = guaranteed_crit or (random.random() < w["crit_chance"])
         if is_crit:
-            dmg = p["attack"] + random.randint(w["crit_min"], w["crit_max"])
+            wdmg = random.randint(w["crit_min"], w["crit_max"])
+            parts.append(f"💥 крит ×2")
         else:
-            dmg = p["attack"] + random.randint(w["dmg_min"], w["dmg_max"])
+            wdmg = random.randint(w["dmg_min"], w["dmg_max"])
+        parts.append(f"🗡 {weapon} +{wdmg}")
+        dmg = base_dmg + wdmg
     else:
-        dmg = p["attack"]
+        dmg = base_dmg
 
     if weapon == "Каменный посох":
         gem = p.get("staff_gem")
         if gem == "Гранат":
-            dmg += random.randint(5, 10)
+            g = random.randint(5, 10)
+            dmg += g
+            parts.append(f"💎⚪ гранат +{g}")
         if gem == "Изумруд" and target:
             hp_ratio = target["hp"] / target["max_hp"] if target["max_hp"] else 1
-            dmg += dmg * (1 - hp_ratio) / 2
+            bonus = dmg * (1 - hp_ratio) / 2
+            dmg += bonus
+            parts.append(f"💎🟢 изумруд +{int(bonus)}")
         if gem == "Янтарь" and target and target.get("vulnerable"):
             dmg *= 1.2
+            parts.append("💎🟠 янтарь ×1.2")
 
     if p.get("relic") == "Амулет антизелени" and target and target["name"] in ("Гоблин", "Орк", "Огр"):
         dmg *= 1.1
+        parts.append("🔮 антизелень ×1.1")
 
     if active_buff(p, "rage"):
         dmg *= 1.5
+        parts.append("🔥 ярость ×1.5")
 
-    return int(dmg), is_crit
+    return int(dmg), is_crit, parts
+
+
+def format_breakdown(total, parts):
+    if not parts:
+        return f"нанесено {total} урона"
+    return f"нанесено {total} урона:\n" + "\n".join(f"  {p}" for p in parts)
 
 
 def apply_buffs_start_of_turn(p):
