@@ -45,8 +45,8 @@ async def cmd_start(message: Message):
         awaiting_name.add(message.from_user.id)
         await message.answer("Как тебя зовут, путник? Напиши свой ник.")
         return
-    if is_dead(p):
-        await message.answer(f"Ты погиб. Подожди {dead_remaining(p)} секунд.")
+    if is_dead(p, message.from_user.id):
+        await message.answer(f"Ты погиб. Подожди {dead_remaining(p, message.from_user.id)} секунд.")
         return
     save_players()
     await message.answer(
@@ -61,8 +61,8 @@ async def cmd_menu(message: Message):
     if p is None:
         await message.answer("Сначала /start")
         return
-    if is_dead(p):
-        await message.answer(f"Ты погиб. Подожди {dead_remaining(p)} секунд.")
+    if is_dead(p, message.from_user.id):
+        await message.answer(f"Ты погиб. Подожди {dead_remaining(p, message.from_user.id)} секунд.")
         return
     await message.answer("Главное меню:", reply_markup=main_menu_kb())
 
