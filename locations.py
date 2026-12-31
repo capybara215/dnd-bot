@@ -1,0 +1,57 @@
+from aiogram import F
+from aiogram.types import CallbackQuery
+
+from data import LOCATIONS, get_player, save_players
+from keyboards import locations_kb, back_kb
+from utils import safe_edit
+
+
+def locations_text(p):
+    cur = p["location"]
+    loc = LOCATIONS[cur]
+    return (
+        f"🗺 Текущая локация: {cur}\n"
+        f"{loc['desc']}\n"
+        f"Враги здесь: {', '.join(loc['enemies'])}\n"
+        f"Твой уровень: {p['level']}"
+    )
+
+
+def register(dp):
+    @dp.callback_query(F.data == "locations")
+    async def cb_locations(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        await callback.answer()
+        await safe_edit(callback.message, locations_text(p), locations_kb(p))
+
+    @dp.callback_query(F.data.startswith("locations:go:"))
+    async def cb_go(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        name = callback.data.split(":", 2)[2]
+        if name not in LOCATIONS:
+            await callback.answer("Нет такой локации", show_alert=True)
+            return
+        if p["level"] < LOCATIONS[name]["min_level"]:
+            await callback.answer("Уровень слишком мал", show_alert=True)
+            return
+        if p["enemy"] is not None:
+            await callback.answer("Сначала закончи бой на арене!", show_alert=True)
+            return
+        p["location"] = name
+        save_players()
+        await callback.answer(f"Перемещение: {name}")
+        await safe_edit(callback.message, locations_text(p), locations_kb(p))
+
+    @dp.callback_query(F.data == "locations:locked")
+    async def cb_locked(callback: CallbackQuery):
+        await callback.answer("Локация ещё закрыта", show_alert=True)
+
+    @dp.callback_query(F.data == "locations:current")
+    async def cb_current(callback: CallbackQuery):
+        await callback.answer("Ты уже здесь")
