@@ -19,15 +19,20 @@ def player_block(p):
     wname = p.get("weapon")
     if wname:
         w = WEAPONS[wname]
-        dmg_line = f"обычный: {w['dmg_min']}–{w['dmg_max']}, критический: {w['crit_min']}–{w['crit_max']}"
+        if wname == "Каменный посох" and p.get("staff_cyclic"):
+            dmg_line = f"посох + {p['staff_cyclic']}"
+        else:
+            dmg_line = f"обычный: {w['dmg_min']}–{w['dmg_max']}, критический: {w['crit_min']}–{w['crit_max']}"
     else:
         dmg_line = f"обычный: {p['attack']}–{p['attack']}, критический: —"
     crit_note = " (следующий удар — крит)" if p.get("next_crit") else ""
+    relic = p.get("relic") or "нет"
     return (
         f"«{p['name']}»:\n"
         f"{hp_line(p['hp'], p['max_hp'])}\n"
         f"урон: {dmg_line}{crit_note}\n"
-        f"оружие: {wname or 'нет'}"
+        f"оружие: {wname or 'нет'}\n"
+        f"реликвия: {relic}"
     )
 
 
@@ -39,8 +44,9 @@ def enemy_block(e):
     else:
         dmg_line = "обычный: 1–5, критический: —"
         weapon_line = "оружие: нет"
+    vuln = " ⚠️ уязвим (+20%)" if e.get("vulnerable") else ""
     return (
-        f"«{e['name']}»:\n"
+        f"«{e['name']}»{vuln}:\n"
         f"{hp_line(e['hp'], e['max_hp'])}\n"
         f"урон: {dmg_line}\n"
         f"{weapon_line}"
@@ -90,6 +96,8 @@ def do_spawn(p):
 
 
 def enemy_counterattack(p, enemy):
+    if p.get("weapon") == "Каменный посох" and p.get("staff_gem") == "Аметист" and random.random() < 0.1:
+        return "Аметист заблокировал удар!", False
     e_dmg, e_crit = roll_enemy_attack(enemy)
     p["hp"] -= e_dmg
     e_crit_prefix = "💥 КРИТ! " if e_crit else ""
@@ -119,18 +127,24 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
         return f"Ты пропустил ход.\n{line}\n\n" + battle_text(p), battle_kb(p)
 
     use_crit = guaranteed_crit or p.get("next_crit", False)
-    dmg, p_crit = roll_player_attack(p, guaranteed_crit=use_crit)
+    dmg, p_crit = roll_player_attack(p, target=enemy, guaranteed_crit=use_crit)
     p["next_crit"] = False
 
     enemy["hp"] -= dmg
     if enemy["hp"] < 0:
         enemy["hp"] = 0
+
+    if p.get("staff_gem") == "Янтарь" and random.random() < 0.1:
+        enemy["vulnerable"] = True
+
     p_crit_prefix = "💥 КРИТ! " if p_crit else ""
 
     if enemy["hp"] <= 0:
         p["enemy"] = None
         p["kills"] += 1
         gold, xp = 20, 30
+        if p.get("staff_gem") == "Топаз":
+            gold *= 2
         p["gold"] += gold
         p["xp"] += xp
         q = p["quest"]
