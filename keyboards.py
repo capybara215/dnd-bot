@@ -28,17 +28,24 @@ def shop_kb(p):
     rows = []
     for name, data in WEAPONS.items():
         if "price" not in data:
-            continue
+            continue  # вражеское оружие, реагенты без цены и т.п.
         is_consumable = data.get("type") == "consumable"
+        is_book = data.get("type") == "book"
         owned = name in p["inventory"]
-        if owned and not is_consumable:
+        if owned and not is_consumable and not is_book:
             label = f"✅ {name} (куплено)"
             cb = "shop:owned"
         elif is_consumable:
             label = f"🧪 {name} — {data['price']}g"
             cb = f"shop:buy:{name}"
-        else:
+        elif is_book:
+            label = f"📖 {name} — {data['price']}g"
+            cb = f"shop:buy:{name}"
+        elif "dmg_min" in data:
             label = f"{name} — {data['dmg_min']}–{data['dmg_max']}, {data['price']}g"
+            cb = f"shop:buy:{name}"
+        else:
+            label = f"{name} — {data['price']}g"
             cb = f"shop:buy:{name}"
         rows.append([InlineKeyboardButton(text=label, callback_data=cb)])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
