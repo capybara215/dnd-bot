@@ -8,7 +8,7 @@ from data import ENEMIES, WEAPONS, LOCATIONS, get_player, save_players, is_dead,
 from keyboards import arena_kb, main_menu_kb
 from utils import (
     safe_edit, roll_player_attack, roll_enemy_attack, roll_potion_heal,
-    active_buff, apply_buffs_start_of_turn, tick_buffs_after_enemy,
+    active_buff, apply_buffs_start_of_turn, tick_buffs_after_enemy, format_breakdown,
 )
 from forest import is_gathering
 
@@ -149,7 +149,7 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
         return f"Ты пропустил ход.\n{line}\n\n" + battle_text(p), battle_kb(p)
 
     use_crit = guaranteed_crit or p.get("next_crit", False)
-    dmg, p_crit = roll_player_attack(p, target=enemy, guaranteed_crit=use_crit)
+    dmg, p_crit, parts = roll_player_attack(p, target=enemy, guaranteed_crit=use_crit)
     p["next_crit"] = False
 
     enemy["hp"] -= dmg
@@ -160,6 +160,7 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
         enemy["vulnerable"] = True
 
     p_crit_prefix = "💥 КРИТ! " if p_crit else ""
+    breakdown = format_breakdown(dmg, parts)
 
     if enemy["hp"] <= 0:
         p["enemy"] = None
@@ -183,8 +184,8 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
             p["hp"] = p["max_hp"]
         save_players()
         return (
-            f"{start_text}{p_crit_prefix}Ты нанёс {dmg} урона и победил {enemy['name']}!\n"
-            f"+{gold} золота, +{xp} XP. Убийств: {p['kills']}\n\n" + player_block(p),
+            f"{start_text}{p_crit_prefix}{breakdown}\n"
+            f"Ты победил {enemy['name']}! +{gold} золота, +{xp} XP. Убийств: {p['kills']}\n\n" + player_block(p),
             arena_kb(False),
         )
 
@@ -194,7 +195,8 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
 
     if dead:
         return (
-            f"{start_text}{p_crit_prefix}Ты нанёс {dmg} урона. У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
+            f"{start_text}{p_crit_prefix}{breakdown}\n"
+            f"У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
             + line + tick_text,
             main_menu_kb(),
         )
@@ -203,7 +205,8 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
         p["skip_turn"] = True
     save_players()
     return (
-        f"{start_text}{p_crit_prefix}Ты нанёс {dmg} урона. У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
+        f"{start_text}{p_crit_prefix}{breakdown}\n"
+        f"У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
         + line + tick_text + "\n\n" + battle_text(p),
         battle_kb(p),
     )
