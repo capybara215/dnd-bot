@@ -7,7 +7,7 @@ from aiogram.types import Message, CallbackQuery
 
 from data import (
     get_player, create_player, load_players, save_players,
-    is_dead, dead_remaining, track_msg, clear_bot_msgs,
+    is_dead, dead_remaining, track_msg, clear_bot_msgs, players,
 )
 from keyboards import main_menu_kb
 from utils import safe_edit
@@ -22,12 +22,11 @@ import locations
 import inventory
 import dungeon
 import admin
+import admin_panel
 import forest
 import book
 import cauldron
 import pvp
-import admin_panel
-
 
 logging.basicConfig(level=logging.INFO)
 
@@ -43,13 +42,20 @@ locations.register(dp)
 inventory.register(dp)
 dungeon.register(dp)
 admin.register(dp)
+admin_panel.register(dp)
 forest.register(dp)
 book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
-admin_panel.register(dp)
 
 awaiting_name = set()
+
+
+def name_taken(name: str) -> bool:
+    for pl in players.values():
+        if pl.get("name", "").lower() == name.lower():
+            return True
+    return False
 
 
 @dp.message(Command("start"))
@@ -92,6 +98,9 @@ async def handle_name(message: Message):
     name = message.text.strip()
     if not name or len(name) > 32:
         await message.answer("Ник должен быть от 1 до 32 символов. Попробуй ещё раз.")
+        return
+    if name_taken(name):
+        await message.answer("Этот ник уже занят. Придумай другой.")
         return
     awaiting_name.discard(message.from_user.id)
     p = create_player(message.from_user.id, name)
