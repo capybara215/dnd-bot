@@ -182,6 +182,9 @@ def default_player(name: str):
         "known_recipes": [],
         "cauldron": {},
         "bot_msgs": [],
+        "pvp_wins": 0,
+        "pvp_losses": 0,
+        "last_seen": 0,
         "quest": {
             "name": "Убить гоблина", "target": "Гоблин",
             "goal": 1, "progress": 0, "done": False,
@@ -241,6 +244,9 @@ def load_players():
             p.setdefault("known_recipes", [])
             p.setdefault("cauldron", {})
             p.setdefault("bot_msgs", [])
+            p.setdefault("pvp_wins", 0)
+            p.setdefault("pvp_losses", 0)
+            p.setdefault("last_seen", 0)
             if "staff_gems" in p and p["staff_gems"]:
                 if not p.get("staff_gem"):
                     p["staff_gem"] = p["staff_gems"][0]
