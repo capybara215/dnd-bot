@@ -25,6 +25,9 @@ LOOT_POOL = ["Меч", "Лук", "Топор", "Арбалет", "Копьё", "
 
 ASSETS_DIR = "assets"
 
+STRONG_ENEMIES = ["Орк", "Огр", "Тёмный маг"]
+WEAK_ENEMIES = ["Гоблин", "Скелет", "Волк"]
+
 
 def load_icon(name, size=None):
     path = os.path.join(ASSETS_DIR, name)
@@ -103,6 +106,11 @@ def roll_room_type():
         return "relic"
 
 
+def is_edge(pos, size):
+    x, y = pos
+    return x == 0 or y == 0 or x == size - 1 or y == size - 1
+
+
 def generate_dungeon(user_id, level, location):
     big = random.random() < 0.20
     if big:
@@ -136,12 +144,16 @@ def generate_dungeon(user_id, level, location):
         rooms[base]["neighbors"][(dx, dy)] = (nx, ny)
         rooms[(nx, ny)]["neighbors"][(-dx, -dy)] = base
 
+    # реликвия: только на краю, шанс 10%
     relic_room = None
+    edge_rooms = [pos for pos in rooms if pos != start and is_edge(pos, size)]
+    if edge_rooms and random.random() < 0.10:
+        relic_room = random.choice(edge_rooms)
+
     for pos, room in rooms.items():
         if pos == start:
             continue
-        rtype = roll_room_type()
-        if rtype == "relic" and relic_room is None:
+        if pos == relic_room:
             room["relic"] = True
             r = random.random()
             if r < 0.5:
@@ -152,17 +164,14 @@ def generate_dungeon(user_id, level, location):
                 room["loot"] = random.choice(["Изумруд", "Рубин", "Топаз", "Аметист", "Янтарь", "Сапфир", "Гранат"])
             else:
                 room["loot"] = random.choice(["Каменный посох", "Амулет антизелени"])
-            relic_room = pos
-        elif rtype in ("enemy", "enemy_loot"):
+            continue
+        rtype = roll_room_type()
+        if rtype in ("enemy", "enemy_loot"):
             room["cleared"] = False
         elif rtype == "loot":
             room["loot"] = random.choice(LOOT_POOL)
         elif rtype == "enemy_loot":
             room["loot"] = random.choice(LOOT_POOL)
-
-    enemy_names = [n for n in ENEMIES if n in LOCATIONS[location]["enemies"]]
-    if not enemy_names:
-        enemy_names = list(ENEMIES.keys())
 
     adjacent_to_relic = set()
     if relic_room:
@@ -177,31 +186,32 @@ def generate_dungeon(user_id, level, location):
             continue
         if room["cleared"]:
             continue
-        mult = 2 if pos in adjacent_to_relic else 1
-        room_budget = 4 * mult + (1 if room["loot"] else 0)
-        while room_budget > 0:
-            affordable = [n for n in enemy_names if ENEMIES[n]["cost"] <= room_budget]
-            if not affordable:
-                break
-            name = random.choice(affordable)
+        room_budget = 4 + (1 if room["loot"] else 0)
+        is_strong = pos in adjacent_to_relic
+        if is_strong:
+            room_budget *= 2
+        spawned = 0
+        while room_budget > 0 and spawned < 3:
+            if is_strong and spawned == 0:
+                while True:
+                    affordable_strong = [n for n in STRONG_ENEMIES if ENEMIES[n]["cost"] <= room_budget]
+                    if affordable_strong:
+                        break
+                    room_budget += 1
+                name = random.choice(affordable_strong)
+            else:
+                pool = WEAK_ENEMIES if spawned > 0 or not is_strong else STRONG_ENEMIES
+                affordable = [n for n in pool if ENEMIES[n]["cost"] <= room_budget]
+                if not affordable:
+                    break
+                name = random.choice(affordable)
             e = deepcopy(ENEMIES[name])
             e["name"] = name
             room["enemies"].append(e)
             room_budget -= ENEMIES[name]["cost"]
-            if len(room["enemies"]) >= 3:
-                break
+            spawned += 1
         if room["enemies"]:
             room["cleared"] = False
-
-    if relic_room:
-        strong = sorted(enemy_names, key=lambda n: ENEMIES[n]["cost"], reverse=True)
-        for nb in adjacent_to_relic:
-            if not rooms[nb]["enemies"] and strong:
-                name = strong[0]
-                e = deepcopy(ENEMIES[name])
-                e["name"] = name
-                rooms[nb]["enemies"].append(e)
-                rooms[nb]["cleared"] = False
 
     dungeon = {
         "rooms": rooms,
@@ -255,7 +265,6 @@ def render_map(dungeon, player=None):
     d = ImageDraw.Draw(img)
     rooms = dungeon["rooms"]
 
-    # коридоры
     corr_thickness = max(12, cell // 10)
     corr_length = cell - 30
     for pos, room in rooms.items():
@@ -280,7 +289,6 @@ def render_map(dungeon, player=None):
                 else:
                     d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
 
-    # комнаты
     for pos, room in rooms.items():
         x, y = pos
         x0, y0 = x * cell + 15, y * cell + 15
@@ -309,7 +317,6 @@ def render_map(dungeon, player=None):
                 color = (235, 235, 235)
             d.rectangle([x0, y0, x1, y1], fill=color, outline="black", width=3)
 
-    # враги и игрок
     for pos, room in rooms.items():
         if not room["visited"]:
             continue
@@ -334,7 +341,6 @@ def render_map(dungeon, player=None):
         if pos == dungeon["pos"]:
             paste_icon(img, ICON_PLAYER, cx, cy + 16)
 
-    # звёздочки
     if ICON_STAR:
         for pos, room in rooms.items():
             if not room["visited"]:
