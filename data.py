@@ -30,6 +30,21 @@ WEAPONS = {
         "type": "consumable", "price": 20,
         "effect": "heal", "heal_min": 50, "heal_max": 75,
     },
+    "Эликсир ярости": {
+        "type": "consumable", "price": 45,
+        "effect": "buff", "buff_type": "rage", "buff_turns": 3,
+        "desc": "+50% урона на 3 хода.",
+    },
+    "Эликсир каменной кожи": {
+        "type": "consumable", "price": 45,
+        "effect": "buff", "buff_type": "stone", "buff_turns": 3,
+        "desc": "-50% входящего урона на 3 хода.",
+    },
+    "Эликсир регенерации": {
+        "type": "consumable", "price": 45,
+        "effect": "buff", "buff_type": "regen", "buff_turns": 3,
+        "desc": "+10 HP в начале каждого хода (3 хода).",
+    },
     "Ржавый кинжал": {
         "type": "weapon", "dmg_min": 4, "dmg_max": 12,
         "crit_min": 8, "crit_max": 20, "crit_chance": 0.15,
@@ -54,7 +69,6 @@ WEAPONS = {
         "type": "weapon", "dmg_min": 5, "dmg_max": 12,
         "crit_min": 10, "crit_max": 22, "crit_chance": 0.1,
     },
-    # --- РЕЛИКВИИ ---
     "Каменный посох": {
         "type": "weapon", "relic": True, "sell_price": 1500,
         "dmg_min": 0, "dmg_max": 0, "crit_min": 0, "crit_max": 0, "crit_chance": 0.2,
@@ -100,6 +114,33 @@ WEAPONS = {
         "type": "relic", "subtype": "gem", "effect": "garnet", "sell_price": 750,
         "desc": "+5–10 урона.",
     },
+    "Книга рецептов": {
+        "type": "book", "price": 150, "sell_price": 0,
+        "desc": "Сборник рецептов зелий. Открывается из инвентаря.",
+    },
+    "Трава": {"type": "reagent", "sell_price": 5, "desc": "Сочная лесная трава."},
+    "Гриб": {"type": "reagent", "sell_price": 5, "desc": "Лесной гриб."},
+    "Фрукт": {"type": "reagent", "sell_price": 5, "desc": "Дикий лесной фрукт."},
+    "Мох": {"type": "reagent", "sell_price": 5, "desc": "Пучок мха."},
+}
+
+RECIPES = {
+    "Зелье регенерации": {
+        "ingredients": {"Трава": 2, "Гриб": 1},
+        "result": "Зелье регенерации",
+    },
+    "Эликсир ярости": {
+        "ingredients": {"Гриб": 2, "Мох": 1},
+        "result": "Эликсир ярости",
+    },
+    "Эликсир каменной кожи": {
+        "ingredients": {"Трава": 1, "Мох": 2},
+        "result": "Эликсир каменной кожи",
+    },
+    "Эликсир регенерации": {
+        "ingredients": {"Фрукт": 2, "Трава": 1},
+        "result": "Эликсир регенерации",
+    },
 }
 
 LOCATIONS = {
@@ -129,6 +170,7 @@ def default_player(name: str):
         "gold": 50, "level": 1, "xp": 0, "kills": 0,
         "inventory": [], "weapon": None, "relic": None,
         "staff_cyclic": None, "staff_gem": None,
+        "buffs": [],
         "enemy": None,
         "location": "Подземелье",
         "dead_until": 0,
@@ -137,6 +179,8 @@ def default_player(name: str):
         "dungeon_ready": False,
         "dungeon_next_time": 0,
         "_uid": None,
+        "known_recipes": [],
+        "cauldron": {},
         "quest": {
             "name": "Убить гоблина", "target": "Гоблин",
             "goal": 1, "progress": 0, "done": False,
@@ -192,6 +236,9 @@ def load_players():
             p.setdefault("relic", None)
             p.setdefault("staff_cyclic", None)
             p.setdefault("staff_gem", None)
+            p.setdefault("buffs", [])
+            p.setdefault("known_recipes", [])
+            p.setdefault("cauldron", {})
             if "staff_gems" in p and p["staff_gems"]:
                 if not p.get("staff_gem"):
                     p["staff_gem"] = p["staff_gems"][0]
