@@ -9,7 +9,10 @@ from utils import safe_edit
 
 
 def sell_price(item):
-    return WEAPONS[item].get("price", 0) // 2
+    w = WEAPONS.get(item, {})
+    if "sell_price" in w:
+        return w["sell_price"]
+    return w.get("price", 0) // 2
 
 
 def sell_kb(p):
@@ -100,7 +103,7 @@ def register(dp):
             await callback.answer("Сначала /start", show_alert=True)
             return
         await callback.answer()
-        text = f"💰 Продажа\n💰 Золото: {p['gold']}\n\nВыбери предмет (цена = 50% от стоимости):"
+        text = f"💰 Продажа\n💰 Золото: {p['gold']}\n\nВыбери предмет:"
         await safe_edit(callback.message, text, sell_kb(p))
 
     @dp.callback_query(F.data.startswith("sell:"))
@@ -122,7 +125,19 @@ def register(dp):
             return
         await callback.answer(f"Продано: {item} (+{price}g)")
         p["inventory"].remove(item)
-        if p.get("weapon") == item and item not in p["inventory"]:
+        if item == "Каменный посох":
+            if p.get("staff_cyclic"):
+                p["inventory"].append(p["staff_cyclic"])
+                p["staff_cyclic"] = None
+            if p.get("staff_gem"):
+                p["inventory"].append(p["staff_gem"])
+                p["staff_gem"] = None
+            if p.get("weapon") == item:
+                p["weapon"] = None
+        elif item == "Амулет антизелени":
+            if p.get("relic") == item:
+                p["relic"] = None
+        elif p.get("weapon") == item:
             p["weapon"] = None
         p["gold"] += price
         save_players()
