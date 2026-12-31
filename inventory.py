@@ -7,17 +7,37 @@ from data import WEAPONS, get_player, save_players
 from utils import safe_edit
 
 
+GEM_ICONS = {
+    "Рубин": "💎🔴",
+    "Топаз": "💎🟡",
+    "Изумруд": "💎🟢",
+    "Аметист": "💎🟣",
+    "Янтарь": "💎🟠",
+    "Сапфир": "💎🔵",
+    "Гранат": "💎⚪",
+    "Лунный камень": "💎🌙",
+    "Солнечный камень": "💎☀️",
+}
+
+
+def item_icon(item):
+    w = WEAPONS.get(item, {})
+    if item == "Каменный посох":
+        return "🪄"
+    if item in GEM_ICONS:
+        return GEM_ICONS[item]
+    if w.get("type") == "consumable":
+        return "🧪"
+    if w.get("type") == "relic" or w.get("relic"):
+        return "🔮"
+    return "🗡"
+
+
 def inventory_kb(p):
     rows = []
     counts = Counter(p["inventory"])
     for item, count in counts.items():
-        w = WEAPONS.get(item, {})
-        if w.get("type") == "consumable":
-            icon = "🧪"
-        elif w.get("type") == "relic" or w.get("relic"):
-            icon = "🔮"
-        else:
-            icon = "🗡"
+        icon = item_icon(item)
         suffix = f" x{count}" if count > 1 else ""
         equipped = " ✅" if p.get("weapon") == item or p.get("relic") == item else ""
         rows.append([InlineKeyboardButton(
@@ -33,6 +53,7 @@ def inventory_kb(p):
 def item_text(item, count, p):
     w = WEAPONS[item]
     lines = []
+    icon = item_icon(item)
     if w.get("type") == "weapon" and not w.get("relic"):
         lines.append(f"🗡 {item}")
         lines.append(f"Урон: {w['dmg_min']}–{w['dmg_max']}")
@@ -43,7 +64,7 @@ def item_text(item, count, p):
         if "price" in w:
             lines.append(f"Цена: {w['price']}g")
     elif w.get("type") == "relic" or w.get("relic"):
-        lines.append(f"🔮 {item}")
+        lines.append(f"{icon} {item}")
         if "desc" in w:
             lines.append(w["desc"])
         if "sell_price" in w:
