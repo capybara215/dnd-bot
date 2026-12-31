@@ -18,6 +18,7 @@ def main_menu_kb(user_id=None):
         rows.insert(1, [InlineKeyboardButton(text="🌿 Добыча реагентов", callback_data="forest:menu")])
     if user_id == DEV_USER_ID:
         rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
+        rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="adm_panel")])
     if p and p.get("level", 1) >= 3:
         rows.append([InlineKeyboardButton(text="🥊 Ринг", callback_data="pvp_menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -110,7 +111,7 @@ def pvp_find_kb():
     if not rows:
         rows.append([InlineKeyboardButton(text="Нет активных заявок", callback_data="pvp_menu")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="pvp_menu")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)=rows)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def pvp_arena_kb(p):
@@ -136,6 +137,3 @@ def pvp_hit_kb():
         [InlineKeyboardButton(text="⚔️ Торс", callback_data="pvp_hit:торс")],
         [InlineKeyboardButton(text="⚔️ Ноги", callback_data="pvp_hit:ноги")],
     ])
-if user_id == DEV_USER_ID:
-    rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
-    rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="adm_panel")])
