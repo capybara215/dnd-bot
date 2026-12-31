@@ -83,7 +83,10 @@ def register(dp):
         if p["gold"] < price:
             await callback.answer(f"Не хватает золота: нужно {price}, у тебя {p['gold']}", show_alert=True)
             return
+
+        # Сначала отвечаем на callback, потом всё остальное
         await callback.answer(f"Куплено: {item}")
+
         p["gold"] -= price
         p["inventory"].append(item)
         save_players()
@@ -123,7 +126,9 @@ def register(dp):
         if price <= 0:
             await callback.answer("Это нельзя продать", show_alert=True)
             return
+
         await callback.answer(f"Продано: {item} (+{price}g)")
+
         p["inventory"].remove(item)
         if item == "Каменный посох":
             if p.get("staff_cyclic"):
