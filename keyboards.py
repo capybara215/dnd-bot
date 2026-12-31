@@ -1,7 +1,6 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from data import WEAPONS, LOCATIONS, DEV_USER_ID, get_player
-import pvp
 
 
 def main_menu_kb(user_id=None):
@@ -99,6 +98,7 @@ def pvp_menu_kb():
 
 
 def pvp_find_kb():
+    import pvp
     rows = []
     for uid, ch in pvp.active_challenges.items():
         p = get_player(uid)
@@ -110,7 +110,7 @@ def pvp_find_kb():
     if not rows:
         rows.append([InlineKeyboardButton(text="Нет активных заявок", callback_data="pvp_menu")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="pvp_menu")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    return InlineKeyboardMarkup(inline_keyboard=rows)=rows)
 
 
 def pvp_arena_kb(p):
