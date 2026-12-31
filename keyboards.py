@@ -1,6 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from data import WEAPONS, LOCATIONS, DEV_USER_ID, get_player
+import pvp
 
 
 def main_menu_kb(user_id=None):
@@ -18,6 +19,8 @@ def main_menu_kb(user_id=None):
         rows.insert(1, [InlineKeyboardButton(text="🌿 Добыча реагентов", callback_data="forest:menu")])
     if user_id == DEV_USER_ID:
         rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
+    if p and p.get("level", 1) >= 3:
+        rows.append([InlineKeyboardButton(text="🥊 Ринг", callback_data="pvp_menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -84,3 +87,52 @@ def locations_kb(p):
         rows.append([InlineKeyboardButton(text=label, callback_data=cb)])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def pvp_menu_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔍 Найти", callback_data="pvp_find")],
+        [InlineKeyboardButton(text="⚔️ Создать", callback_data="pvp_create")],
+        [InlineKeyboardButton(text="🏆 Гладиаторы", callback_data="pvp_gladiators")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")],
+    ])
+
+
+def pvp_find_kb():
+    rows = []
+    for uid, ch in pvp.active_challenges.items():
+        p = get_player(uid)
+        if p:
+            rows.append([InlineKeyboardButton(
+                text=f"{p['name']} (ур. {p['level']})",
+                callback_data=f"pvp_join:{uid}",
+            )])
+    if not rows:
+        rows.append([InlineKeyboardButton(text="Нет активных заявок", callback_data="pvp_menu")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="pvp_menu")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def pvp_arena_kb(p):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🛡️ Блок", callback_data="pvp_block_menu")],
+        [InlineKeyboardButton(text="🧪 Зелье", callback_data="pvp_potion")],
+        [InlineKeyboardButton(text="🗡 Копьё", callback_data="pvp_spear")],
+        [InlineKeyboardButton(text="🏃 Сбежать", callback_data="pvp_flee")],
+    ])
+
+
+def pvp_block_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🛡️ Голова", callback_data="pvp_block:голова")],
+        [InlineKeyboardButton(text="🛡️ Торс", callback_data="pvp_block:торс")],
+        [InlineKeyboardButton(text="🛡️ Ноги", callback_data="pvp_block:ноги")],
+    ])
+
+
+def pvp_hit_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⚔️ Голова", callback_data="pvp_hit:голова")],
+        [InlineKeyboardButton(text="⚔️ Торс", callback_data="pvp_hit:торс")],
+        [InlineKeyboardButton(text="⚔️ Ноги", callback_data="pvp_hit:ноги")],
+    ])
