@@ -95,14 +95,24 @@ def roll_room_type():
 
 
 def generate_dungeon(user_id, level, location):
-    size = 3
+    big = random.random() < 0.20
+    if big:
+        size = 5
+        target_rooms = random.randint(12, 20)
+        start = (2, 2)
+    else:
+        size = 3
+        target_rooms = random.randint(5, 9)
+        start = (1, 1)
+
     rooms = {}
-    start = (1, 1)
     rooms[start] = {
         "pos": start, "neighbors": {}, "enemies": [], "loot": None,
         "cleared": True, "visited": True, "relic": False,
     }
-    while len(rooms) < random.randint(5, 9):
+    attempts = 0
+    while len(rooms) < target_rooms and attempts < target_rooms * 50:
+        attempts += 1
         base = random.choice(list(rooms.keys()))
         dx, dy = random.choice([(1, 0), (-1, 0), (0, 1), (0, -1)])
         nx, ny = base[0] + dx, base[1] + dy
@@ -192,6 +202,7 @@ def generate_dungeon(user_id, level, location):
         "location": location,
         "created": time.time(),
         "msg_id": None,
+        "size": size,
     }
     active_dungeons[user_id] = dungeon
     return dungeon
@@ -223,8 +234,8 @@ def all_cleared(dungeon):
 
 
 def render_map(dungeon, player=None):
-    size = 3
-    cell = 160
+    size = dungeon.get("size", 3)
+    cell = 120 if size == 5 else 160
     canvas_size = size * cell
     if BACKGROUND:
         bg = BACKGROUND.copy().resize((canvas_size, canvas_size))
