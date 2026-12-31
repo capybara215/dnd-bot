@@ -5,7 +5,7 @@ import time
 from aiogram import F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 
-from data import get_player, save_players
+from data import get_player, save_players, track_msg, clear_bot_msgs
 from utils import safe_edit
 
 active_forests = {}
@@ -148,15 +148,13 @@ def register(dp):
             "start": time.time(),
         }
         active_forests[callback.from_user.id] = state
+        await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
         msg = await callback.message.answer(gather_text(state), reply_markup=gather_kb())
         state["msg_id"] = msg.message_id
         state["chat_id"] = msg.chat.id
+        track_msg(p, msg)
         task = asyncio.create_task(gather_loop(callback.bot, callback.from_user.id, msg.chat.id, msg.message_id))
         state["task"] = task
-        try:
-            await callback.message.delete()
-        except Exception:
-            pass
 
     @dp.callback_query(F.data == "forest:stop")
     async def cb_forest_stop(callback: CallbackQuery):
