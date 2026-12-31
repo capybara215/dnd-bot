@@ -241,4 +241,521 @@ def draw_hp_bar(d, x, y, hp, max_hp, width=60):
     d.rectangle([x, y, x + width, y + 8], outline="black", width=1)
     fill = int(width * ratio)
     color = (60, 180, 60) if ratio > 0.5 else ((200, 180, 40) if ratio > 0.25 else (200, 60, 60))
-    d.rectangle([x + 1, y + 1, x + 1 + (fill - 2 if fill > 2 else 0), y +
+    d.rectangle([x + 1, y + 1, x + 1 + (fill - 2 if fill > 2 else 0), y + 7], fill=color)
+    d.text((x, y - 11), f"{hp}/{max_hp}", fill="black")
+
+
+def all_cleared(dungeon):
+    for room in dungeon["rooms"].values():
+        if room["enemies"] and not room["cleared"]:
+            return False
+        if room["loot"]:
+            return False
+    return True
+
+
+def render_map(dungeon, player=None):
+    size = dungeon.get("size", 3)
+    cell = 100 if size == 5 else 140
+    canvas_size = size * cell
+
+    if BACKGROUND:
+        bg = BACKGROUND.copy().resize((canvas_size, canvas_size))
+        img = bg.convert("RGB")
+    else:
+        img = Image.new("RGB", (canvas_size, canvas_size), (245, 245, 245))
+    d = ImageDraw.Draw(img)
+    rooms = dungeon["rooms"]
+
+    corr_thickness = max(12, cell // 10)
+    corr_length = cell - 30
+    for pos, room in rooms.items():
+        x, y = pos
+        cx, cy = x * cell + cell // 2, y * cell + cell // 2
+        for (dx, dy), nb in room["neighbors"].items():
+            nx, ny = nb
+            ncx, ncy = nx * cell + cell // 2, ny * cell + cell // 2
+            mx, my = (cx + ncx) // 2, (cy + ncy) // 2
+            if abs(dx) == 1:
+                icon = CORR_H
+                if icon:
+                    resized = icon.resize((corr_length, corr_thickness))
+                    paste_icon(img, resized, mx, my)
+                else:
+                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
+            elif abs(dy) == 1:
+                icon = CORR_V
+                if icon:
+                    resized = icon.resize((corr_thickness, corr_length))
+                    paste_icon(img, resized, mx, my)
+                else:
+                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
+
+    for pos, room in rooms.items():
+        x, y = pos
+        x0, y0 = x * cell + 15, y * cell + 15
+        x1, y1 = x0 + cell - 30, y0 + cell - 30
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+
+        if not room["visited"]:
+            icon = ICON_ROOM_FOG
+        elif room["relic"] and not room["cleared"]:
+            icon = ICON_ROOM_RELIC
+        elif room["enemies"] and not room["cleared"]:
+            icon = ICON_ROOM_ENEMY
+        else:
+            icon = ICON_ROOM
+
+        if icon:
+            paste_icon(img, icon, cx, cy)
+        else:
+            if pos == dungeon["pos"]:
+                color = (140, 210, 140)
+            elif room["enemies"] and not room["cleared"]:
+                color = (230, 140, 140)
+            elif room["cleared"]:
+                color = (190, 190, 190)
+            else:
+                color = (235, 235, 235)
+            d.rectangle([x0, y0, x1, y1], fill=color, outline="black", width=3)
+
+    for pos, room in rooms.items():
+        if not room["visited"]:
+            continue
+        x, y = pos
+        x0, y0 = x * cell + 15, y * cell + 15
+        x1, y1 = x0 + cell - 30, y0 + cell - 30
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+
+        if room["enemies"] and not room["cleared"]:
+            n = len(room["enemies"])
+            spacing = 28
+            for i, e in enumerate(room["enemies"]):
+                ex = cx - spacing * (n - 1) + i * spacing * 2
+                ey = y0 + 22
+                icon = enemy_icon(e["name"])
+                if icon:
+                    paste_icon(img, icon, ex, ey)
+                else:
+                    d.rectangle([ex - 10, ey - 10, ex + 10, ey + 10], fill=(200, 60, 60), outline="black")
+                draw_hp_bar(d, ex - 25, ey + 22, e["hp"], e["max_hp"], width=50)
+
+        if pos == dungeon["pos"]:
+            paste_icon(img, ICON_PLAYER, cx, cy + 16)
+
+    if ICON_STAR:
+        for pos, room in rooms.items():
+            if not room["visited"]:
+                continue
+            if room["loot"]:
+                x, y = pos
+                x0, y0 = x * cell + 15, y * cell + 15
+                x1, y1 = x0 + cell - 30, y0 + cell - 30
+                paste_icon(img, ICON_STAR, x1 - 12, y0 + 12)
+    if all_cleared(dungeon) and ICON_STAR:
+        paste_icon(img, ICON_STAR, canvas_size - 18, canvas_size - 18)
+
+    if player:
+        draw_hp_bar(d, 8, canvas_size - 18, player["hp"], player["max_hp"], width=120)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def room_text(dungeon):
+    room = dungeon["rooms"][dungeon["pos"]]
+    lines = [f"Схрон. Ты в комнате {dungeon['pos']}."]
+    if room["enemies"] and not room["cleared"]:
+        names = ", ".join(e["name"] for e in room["enemies"])
+        lines.append(f"Враги: {names}")
+        for e in room["enemies"]:
+            lines.append(f"  {e['name']}: {e['hp']}/{e['max_hp']}")
+    elif room["cleared"]:
+        lines.append("Комната зачищена.")
+    if room["relic"]:
+        lines.append("Здесь реликвия!")
+    if room["loot"]:
+        lines.append(f"Лут: {room['loot']}")
+    return "\n".join(lines)
+
+
+def room_kb(dungeon):
+    room = dungeon["rooms"][dungeon["pos"]]
+    rows = []
+    dirs = {(-1, 0): "⬅️ Запад", (1, 0): "➡️ Восток", (0, -1): "⬆️ Север", (0, 1): "⬇️ Юг"}
+    for (dx, dy), label in dirs.items():
+        if (dx, dy) in room["neighbors"]:
+            rows.append([InlineKeyboardButton(text=label, callback_data=f"dun:move:{dx}:{dy}")])
+    if room["loot"]:
+        rows.append([InlineKeyboardButton(text="🎁 Подобрать лут", callback_data="dun:loot")])
+    rows.append([InlineKeyboardButton(text="🚪 Выйти из схрона", callback_data="dun:exit")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def battle_kb(p):
+    rows = [[InlineKeyboardButton(text="⚔️ Атаковать", callback_data="dun:attack")]]
+    if p.get("weapon") == "Арбалет":
+        rows.append([InlineKeyboardButton(text="🎯 Мощный выстрел", callback_data="dun:crossbow")])
+    if "Копьё" in p["inventory"] and p.get("weapon"):
+        rows.append([InlineKeyboardButton(text="🗡 Копьё (крит)", callback_data="dun:spear")])
+    if "Зелье регенерации" in p["inventory"]:
+        rows.append([InlineKeyboardButton(text="🧪 Зелье (50–75 HP)", callback_data="dun:potion")])
+    rows.append([InlineKeyboardButton(text="🏃 Сбежать", callback_data="dun:flee")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def battle_text(p, enemy):
+    return (
+        f"«{enemy['name']}»:\n"
+        f"{hp_line(enemy['hp'], enemy['max_hp'])}\n\n"
+        f"«{p['name']}»:\n"
+        f"{hp_line(p['hp'], p['max_hp'])}\n"
+        f"оружие: {p['weapon'] or 'нет'}"
+    )
+
+
+def current_enemy(room):
+    if room["cleared"]:
+        return None
+    for e in room["enemies"]:
+        if e["hp"] > 0:
+            return e
+    return None
+
+
+async def send_dungeon(callback, user_id):
+    d = active_dungeons.get(user_id)
+    if d is None:
+        await callback.message.answer("Схрон недоступен.", reply_markup=main_menu_kb(user_id))
+        return
+    p = get_player(user_id)
+    room = d["rooms"][d["pos"]]
+
+    map_buf = BufferedInputFile(render_map(d, p).read(), filename=f"map_{int(time.time()*1000)}.png")
+    enemy = current_enemy(room)
+    caption = battle_text(p, enemy) if enemy else room_text(d)
+    kb = battle_kb(p) if enemy else room_kb(d)
+
+    if d.get("msg_id"):
+        try:
+            await callback.bot.edit_message_media(
+                chat_id=d["chat_id"],
+                message_id=d["msg_id"],
+                media=InputMediaPhoto(media=map_buf, caption=caption),
+                reply_markup=kb,
+            )
+            return
+        except Exception:
+            pass
+
+    await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+    msg = await callback.message.answer_photo(map_buf, caption=caption, reply_markup=kb)
+    d["msg_id"] = msg.message_id
+    d["chat_id"] = msg.chat.id
+    track_msg(p, msg)
+
+
+def enemy_counterattack(p, enemy):
+    if p.get("weapon") == "Каменный посох" and p.get("staff_gem") == "Аметист" and random.random() < 0.1:
+        return "Аметист заблокировал удар!", False
+    e_dmg, e_crit = roll_enemy_attack(enemy)
+    p["hp"] -= e_dmg
+    prefix = "💥 КРИТ! " if e_crit else ""
+    line = f"{prefix}{enemy['name']} нанёс {e_dmg} урона. У тебя {max(p['hp'], 0)}/{p['max_hp']} HP.\n"
+    if p["hp"] <= 0:
+        p["hp"] = p["max_hp"]
+        p["enemy"] = None
+        p["skip_turn"] = False
+        p["next_crit"] = False
+        mark_dead(p, ENEMIES[enemy["name"]]["death_time"])
+        save_players()
+        return line + "Ты погиб! Схрон разрушен.", True
+    return line, False
+
+
+def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
+    room = d["rooms"][d["pos"]]
+    enemy = current_enemy(room)
+    if enemy is None:
+        room["cleared"] = True
+        return "Врагов нет.", room_kb(d), False
+    if p.get("skip_turn"):
+        p["skip_turn"] = False
+        line, dead = enemy_counterattack(p, enemy)
+        if dead:
+            active_dungeons.pop(p["_uid"], None)
+            return "Ты пропустил ход.\n" + line, main_menu_kb(p["_uid"]), True
+        return f"Ты пропустил ход.\n{line}", battle_kb(p), False
+
+    use_crit = guaranteed_crit or p.get("next_crit", False)
+    dmg, p_crit, parts = roll_player_attack(p, target=enemy, guaranteed_crit=use_crit)
+    p["next_crit"] = False
+    enemy["hp"] -= dmg
+    if enemy["hp"] < 0:
+        enemy["hp"] = 0
+    prefix = "💥 КРИТ! " if p_crit else ""
+    breakdown = format_breakdown(dmg, parts)
+
+    if p.get("staff_gem") == "Рубин":
+        for other in room["enemies"]:
+            if other is not enemy and other["hp"] > 0:
+                other["hp"] -= int(enemy["max_hp"] * 0.1)
+                if other["hp"] < 0:
+                    other["hp"] = 0
+
+    if p.get("staff_gem") == "Янтарь" and random.random() < 0.1:
+        enemy["vulnerable"] = True
+
+    if enemy["hp"] <= 0:
+        p["kills"] += 1
+        gold, xp = 20, 30
+        if p.get("staff_gem") == "Топаз":
+            gold *= 2
+        p["gold"] += gold
+        p["xp"] += xp
+
+        if p.get("staff_gem") == "Сапфир":
+            candidates = []
+            for r in d["rooms"].values():
+                for e in r["enemies"]:
+                    if e["hp"] > 0 and e is not enemy:
+                        candidates.append(e)
+            if candidates:
+                target = random.choice(candidates)
+                dmg2, _, _ = roll_player_attack(p, target=target, guaranteed_crit=True)
+                target["hp"] -= dmg2
+                if target["hp"] < 0:
+                    target["hp"] = 0
+
+        next_enemy = current_enemy(room)
+        if next_enemy is None:
+            room["cleared"] = True
+            save_players()
+            return f"{prefix}{breakdown}\nТы победил {enemy['name']}! +{gold} золота, +{xp} XP.\nКомната зачищена.", room_kb(d), False
+        save_players()
+        return f"{prefix}{breakdown}\nТы победил {enemy['name']}! +{gold} золота, +{xp} XP.\nОстался враг: {next_enemy['name']}.", battle_kb(p), False
+
+    line, dead = enemy_counterattack(p, enemy)
+    if dead:
+        active_dungeons.pop(p["_uid"], None)
+        return f"{prefix}{breakdown}\n" + line, main_menu_kb(p["_uid"]), True
+    if skip_next:
+        p["skip_turn"] = True
+    save_players()
+    return f"{prefix}{breakdown}\nУ {enemy['name']} {enemy['hp']}/{enemy['max_hp']} HP.\n" + line, battle_kb(p), False
+
+
+def register(dp):
+    @dp.callback_query(F.data == "dungeon:enter")
+    async def cb_enter(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        if is_dead(p, callback.from_user.id):
+            await callback.answer(f"Ты погиб. Подожди {dead_remaining(p, callback.from_user.id)} сек.", show_alert=True)
+            return
+        await callback.answer("Схрон открыт!")
+        p["dungeon_ready"] = False
+        p["_uid"] = callback.from_user.id
+        save_players()
+        generate_dungeon(callback.from_user.id, p["level"], p["location"])
+        await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data.startswith("dun:move:"))
+    async def cb_move(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        _, _, dx, dy = callback.data.split(":")
+        dx, dy = int(dx), int(dy)
+        room = d["rooms"][d["pos"]]
+        if (dx, dy) not in room["neighbors"]:
+            await callback.answer("Туда нельзя", show_alert=True)
+            return
+        await callback.answer()
+        d["prev_pos"] = d["pos"]
+        d["pos"] = room["neighbors"][(dx, dy)]
+        d["rooms"][d["pos"]]["visited"] = True
+        await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data == "dun:loot")
+    async def cb_loot(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        room = d["rooms"][d["pos"]]
+        if not room["loot"]:
+            await callback.answer("Лута нет", show_alert=True)
+            return
+        loot_name = room["loot"]
+        await callback.answer(f"Подобрано: {loot_name}")
+        if loot_name == "Мешок с золотом":
+            p["gold"] += 150
+        else:
+            p["inventory"].append(loot_name)
+        room["loot"] = None
+        save_players()
+        await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data == "dun:exit")
+    async def cb_exit(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.pop(callback.from_user.id, None)
+        if d is None:
+            await callback.answer("Схрон уже закрыт", show_alert=True)
+            return
+        if d.get("msg_id"):
+            try:
+                await callback.bot.delete_message(d.get("chat_id"), d["msg_id"])
+            except Exception:
+                pass
+        await callback.answer("Схрон разрушен")
+        await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+        msg = await callback.message.answer("🚪 Ты вышел. Схрон обрушился, оставшийся лут потерян.", reply_markup=main_menu_kb(callback.from_user.id))
+        track_msg(p, msg)
+
+    @dp.callback_query(F.data == "dun:attack")
+    async def cb_attack(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        if is_dead(p, callback.from_user.id):
+            await callback.answer(f"Ты погиб. Подожди {dead_remaining(p, callback.from_user.id)} сек.", show_alert=True)
+            return
+        await callback.answer()
+        text, kb, dead = dungeon_attack(p, d)
+        if dead:
+            if d.get("msg_id"):
+                try:
+                    await callback.bot.delete_message(d.get("chat_id"), d["msg_id"])
+                except Exception:
+                    pass
+            active_dungeons.pop(callback.from_user.id, None)
+            await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+            msg = await callback.message.answer(
+                "💀💀💀\n\n# ТЫ ПОГИБ\n\nСхрон обрушился. Возврат в меню.",
+                reply_markup=kb,
+            )
+            track_msg(p, msg)
+        else:
+            await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data == "dun:flee")
+    async def cb_flee(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        room = d["rooms"][d["pos"]]
+        enemy = current_enemy(room)
+        if enemy:
+            lost = enemy["max_hp"] - enemy["hp"]
+            heal = (lost + 1) // 2
+            enemy["hp"] = min(enemy["max_hp"], enemy["hp"] + heal)
+        if d["prev_pos"]:
+            d["pos"] = d["prev_pos"]
+            d["prev_pos"] = None
+        await callback.answer("Ты сбежал")
+        save_players()
+        await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data == "dun:potion")
+    async def cb_potion(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        if "Зелье регенерации" not in p["inventory"]:
+            await callback.answer("Нет зелья", show_alert=True)
+            return
+        heal = roll_potion_heal()
+        p["hp"] = min(p["max_hp"], p["hp"] + heal)
+        p["inventory"].remove("Зелье регенерации")
+        save_players()
+        await callback.answer(f"+{heal} HP")
+        await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data == "dun:spear")
+    async def cb_spear(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        if "Копьё" not in p["inventory"]:
+            await callback.answer("Нет копья", show_alert=True)
+            return
+        if p.get("weapon") is None:
+            await callback.answer("Сначала экипируй оружие", show_alert=True)
+            return
+        p["next_crit"] = True
+        p["inventory"].remove("Копьё")
+        save_players()
+        await callback.answer("Копьё активировано")
+        await send_dungeon(callback, callback.from_user.id)
+
+    @dp.callback_query(F.data == "dun:crossbow")
+    async def cb_crossbow(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        p = get_player(callback.from_user.id)
+        d = active_dungeons.get(callback.from_user.id)
+        if p is None or d is None:
+            await callback.answer("Схрон недоступен", show_alert=True)
+            return
+        if p.get("weapon") != "Арбалет":
+            await callback.answer("Нужен арбалет", show_alert=True)
+            return
+        await callback.answer()
+        text, kb, dead = dungeon_attack(p, d, guaranteed_crit=True, skip_next=True)
+        if dead:
+            if d.get("msg_id"):
+                try:
+                    await callback.bot.delete_message(d.get("chat_id"), d["msg_id"])
+                except Exception:
+                    pass
+            active_dungeons.pop(callback.from_user.id, None)
+            await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+            msg = await callback.message.answer(
+                "💀💀💀\n\n# ТЫ ПОГИБ\n\nСхрон обрушился. Возврат в меню.",
+                reply_markup=kb,
+            )
+            track_msg(p, msg)
+        else:
+            await send_dungeon(callback, callback.from_user.id)
