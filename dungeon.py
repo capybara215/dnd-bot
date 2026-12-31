@@ -5,7 +5,10 @@ import time
 from copy import deepcopy
 
 from aiogram import F
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, BufferedInputFile
+from aiogram.types import (
+    CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton,
+    BufferedInputFile, InputMediaPhoto,
+)
 
 from data import ENEMIES, WEAPONS, LOCATIONS, get_player, save_players, is_dead, dead_remaining, mark_dead
 from keyboards import main_menu_kb
@@ -379,23 +382,29 @@ def current_enemy(room):
 async def send_dungeon(callback, user_id):
     d = active_dungeons.get(user_id)
     if d is None:
-        await callback.message.answer("Схрон недоступен.", reply_markup=main_menu_kb())
+        await callback.message.answer("Схрон недоступен.", reply_markup=main_menu_kb(user_id))
         return
     p = get_player(user_id)
     room = d["rooms"][d["pos"]]
 
+    map_buf = BufferedInputFile(render_map(d, p).read(), filename=f"map_{int(time.time()*1000)}.png")
+    enemy = current_enemy(room)
+    caption = battle_text(p, enemy) if enemy else room_text(d)
+    kb = battle_kb(p) if enemy else room_kb(d)
+
     if d.get("msg_id"):
         try:
-            await callback.bot.delete_message(d.get("chat_id"), d["msg_id"])
+            await callback.bot.edit_message_media(
+                chat_id=d["chat_id"],
+                message_id=d["msg_id"],
+                media=InputMediaPhoto(media=map_buf, caption=caption),
+                reply_markup=kb,
+            )
+            return
         except Exception:
             pass
 
-    map_buf = BufferedInputFile(render_map(d, p).read(), filename="map.png")
-    enemy = current_enemy(room)
-    if enemy:
-        msg = await callback.message.answer_photo(map_buf, caption=battle_text(p, enemy), reply_markup=battle_kb(p))
-    else:
-        msg = await callback.message.answer_photo(map_buf, caption=room_text(d), reply_markup=room_kb(d))
+    msg = await callback.message.answer_photo(map_buf, caption=caption, reply_markup=kb)
     d["msg_id"] = msg.message_id
     d["chat_id"] = msg.chat.id
 
@@ -429,7 +438,7 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
         line, dead = enemy_counterattack(p, enemy)
         if dead:
             active_dungeons.pop(p["_uid"], None)
-            return "Ты пропустил ход.\n" + line, main_menu_kb(), True
+            return "Ты пропустил ход.\n" + line, main_menu_kb(p["_uid"]), True
         return f"Ты пропустил ход.\n{line}", battle_kb(p), False
 
     use_crit = guaranteed_crit or p.get("next_crit", False)
@@ -482,7 +491,7 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
     line, dead = enemy_counterattack(p, enemy)
     if dead:
         active_dungeons.pop(p["_uid"], None)
-        return f"{prefix}Ты нанёс {dmg} урона.\n" + line, main_menu_kb(), True
+        return f"{prefix}Ты нанёс {dmg} урона.\n" + line, main_menu_kb(p["_uid"]), True
     if skip_next:
         p["skip_turn"] = True
     save_players()
@@ -559,7 +568,7 @@ def register(dp):
             except Exception:
                 pass
         await callback.answer("Схрон разрушен")
-        await callback.message.answer("🚪 Ты вышел. Схрон обрушился, оставшийся лут потерян.", reply_markup=main_menu_kb())
+        await callback.message.answer("🚪 Ты вышел. Схрон обрушился, оставшийся лут потерян.", reply_markup=main_menu_kb(callback.from_user.id))
 
     @dp.callback_query(F.data == "dun:attack")
     async def cb_attack(callback: CallbackQuery):
