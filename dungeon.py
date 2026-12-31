@@ -20,6 +20,7 @@ from utils import (
     format_breakdown,
 )
 from forest import is_gathering
+from pvp import is_in_pvp
 
 from PIL import Image, ImageDraw
 
@@ -553,6 +554,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -571,6 +575,9 @@ def register(dp):
     async def cb_move(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
@@ -593,6 +600,9 @@ def register(dp):
     async def cb_loot(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
@@ -618,6 +628,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.pop(callback.from_user.id, None)
         if d is None:
@@ -637,6 +650,9 @@ def register(dp):
     async def cb_attack(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
@@ -669,6 +685,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -692,6 +711,9 @@ def register(dp):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
             return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -711,6 +733,9 @@ def register(dp):
     async def cb_spear(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
@@ -733,6 +758,9 @@ def register(dp):
     async def cb_crossbow(callback: CallbackQuery):
         if is_gathering(callback.from_user.id):
             await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
+        if is_in_pvp(callback.from_user.id):
+            await callback.answer("Ты в дуэли. Заверши бой сначала.", show_alert=True)
             return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
