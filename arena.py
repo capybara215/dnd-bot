@@ -6,13 +6,28 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardBut
 
 from data import ENEMIES, WEAPONS, LOCATIONS, get_player, save_players, is_dead, dead_remaining, mark_dead
 from keyboards import arena_kb, main_menu_kb
-from utils import safe_edit, roll_player_attack, roll_enemy_attack, roll_potion_heal
+from utils import (
+    safe_edit, roll_player_attack, roll_enemy_attack, roll_potion_heal,
+    active_buff, apply_buffs_start_of_turn, tick_buffs_after_enemy,
+)
+from forest import is_gathering
 
 
 def hp_line(hp, max_hp):
     if max_hp > 0 and hp / max_hp < 0.25:
         return f"хп: {hp}/{max_hp} ⚠️"
     return f"хп: {hp}/{max_hp}"
+
+
+def buffs_line(p):
+    if not p.get("buffs"):
+        return ""
+    names = {"rage": "🔥 Ярость", "stone": "🪨 Каменная кожа", "regen": "💚 Регенерация"}
+    parts = []
+    for b in p["buffs"]:
+        if b["turns"] > 0:
+            parts.append(f"{names.get(b['type'], b['type'])} ({b['turns']})")
+    return "эффекты: " + ", ".join(parts) if parts else ""
 
 
 def player_block(p):
@@ -27,12 +42,14 @@ def player_block(p):
         dmg_line = f"обычный: {p['attack']}–{p['attack']}, критический: —"
     crit_note = " (следующий удар — крит)" if p.get("next_crit") else ""
     relic = p.get("relic") or "нет"
+    bl = buffs_line(p)
+    buffs_part = f"\n{bl}" if bl else ""
     return (
         f"«{p['name']}»:\n"
         f"{hp_line(p['hp'], p['max_hp'])}\n"
         f"урон: {dmg_line}{crit_note}\n"
         f"оружие: {wname or 'нет'}\n"
-        f"реликвия: {relic}"
+        f"реликвия: {relic}{buffs_part}"
     )
 
 
@@ -99,6 +116,8 @@ def enemy_counterattack(p, enemy):
     if p.get("weapon") == "Каменный посох" and p.get("staff_gem") == "Аметист" and random.random() < 0.1:
         return "Аметист заблокировал удар!", False
     e_dmg, e_crit = roll_enemy_attack(enemy)
+    if active_buff(p, "stone"):
+        e_dmg = int(e_dmg * 0.5)
     p["hp"] -= e_dmg
     e_crit_prefix = "💥 КРИТ! " if e_crit else ""
     line = f"{e_crit_prefix}{enemy['name']} нанёс {e_dmg} урона. У тебя {max(p['hp'], 0)}/{p['max_hp']} HP.\n"
@@ -117,6 +136,9 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
     enemy = p["enemy"]
     if enemy is None:
         return "Нет врага. Найди его!", arena_kb(False)
+
+    start_lines = apply_buffs_start_of_turn(p)
+    start_text = "\n".join(start_lines) + "\n" if start_lines else ""
 
     if p.get("skip_turn"):
         p["skip_turn"] = False
@@ -161,16 +183,19 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
             p["hp"] = p["max_hp"]
         save_players()
         return (
-            f"{p_crit_prefix}Ты нанёс {dmg} урона и победил {enemy['name']}!\n"
+            f"{start_text}{p_crit_prefix}Ты нанёс {dmg} урона и победил {enemy['name']}!\n"
             f"+{gold} золота, +{xp} XP. Убийств: {p['kills']}\n\n" + player_block(p),
             arena_kb(False),
         )
 
     line, dead = enemy_counterattack(p, enemy)
+    tick_lines = tick_buffs_after_enemy(p)
+    tick_text = "\n".join(tick_lines) + "\n" if tick_lines else ""
+
     if dead:
         return (
-            f"{p_crit_prefix}Ты нанёс {dmg} урона. У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
-            + line,
+            f"{start_text}{p_crit_prefix}Ты нанёс {dmg} урона. У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
+            + line + tick_text,
             main_menu_kb(),
         )
 
@@ -178,8 +203,8 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
         p["skip_turn"] = True
     save_players()
     return (
-        f"{p_crit_prefix}Ты нанёс {dmg} урона. У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
-        + line + "\n\n" + battle_text(p),
+        f"{start_text}{p_crit_prefix}Ты нанёс {dmg} урона. У {enemy['name']} осталось {enemy['hp']}/{enemy['max_hp']} HP.\n"
+        + line + tick_text + "\n\n" + battle_text(p),
         battle_kb(p),
     )
 
@@ -187,6 +212,9 @@ def do_attack(p, guaranteed_crit=False, skip_next=False):
 def register(dp):
     @dp.callback_query(F.data == "arena")
     async def cb_arena(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -206,6 +234,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "arena:spawn")
     async def cb_spawn(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -219,6 +250,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "arena:attack")
     async def cb_attack(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -232,6 +266,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "arena:crossbow")
     async def cb_crossbow(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -248,6 +285,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "arena:spear")
     async def cb_spear(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -276,6 +316,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "arena:potion")
     async def cb_potion(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -302,6 +345,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "arena:flee")
     async def cb_flee(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
