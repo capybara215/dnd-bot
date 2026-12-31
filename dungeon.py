@@ -245,6 +245,7 @@ def render_map(dungeon, player=None):
     d = ImageDraw.Draw(img)
     rooms = dungeon["rooms"]
 
+    # коридоры
     for pos, room in rooms.items():
         x, y = pos
         cx, cy = x * cell + cell // 2, y * cell + cell // 2
@@ -262,6 +263,7 @@ def render_map(dungeon, player=None):
             else:
                 d.line([cx, cy, ncx, ncy], fill="black", width=8)
 
+    # комнаты
     for pos, room in rooms.items():
         x, y = pos
         x0, y0 = x * cell + 20, y * cell + 20
@@ -290,6 +292,7 @@ def render_map(dungeon, player=None):
                 color = (235, 235, 235)
             d.rectangle([x0, y0, x1, y1], fill=color, outline="black", width=3)
 
+    # враги, лут, игрок
     for pos, room in rooms.items():
         if not room["visited"]:
             continue
