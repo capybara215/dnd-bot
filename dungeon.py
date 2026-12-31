@@ -650,4 +650,4 @@ def register(dp):
                 reply_markup=kb,
             )
         else:
-            await send_dungeon(callback, callback.from_user.id)
+             await send_dungeon(callback, callback.from_user.id)
