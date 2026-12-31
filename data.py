@@ -54,6 +54,52 @@ WEAPONS = {
         "type": "weapon", "dmg_min": 5, "dmg_max": 12,
         "crit_min": 10, "crit_max": 22, "crit_chance": 0.1,
     },
+    # --- РЕЛИКВИИ ---
+    "Каменный посох": {
+        "type": "weapon", "relic": True, "sell_price": 1500,
+        "dmg_min": 0, "dmg_max": 0, "crit_min": 0, "crit_max": 0, "crit_chance": 0.2,
+        "desc": "Бесполезен без циклического камня. Вмещает 1 цикличный и 1 драгоценный камень.",
+    },
+    "Амулет антизелени": {
+        "type": "relic", "effect": "green_bonus", "sell_price": 1000,
+        "desc": "+10% урона по гоблинам, оркам и ограм.",
+    },
+    "Лунный камень": {
+        "type": "relic", "subtype": "cyclic", "sell_price": 1000,
+        "desc": "Ночью (00:00–12:00 МСК) наносит 20–40 урона, днём 10–30.",
+    },
+    "Солнечный камень": {
+        "type": "relic", "subtype": "cyclic", "sell_price": 1000,
+        "desc": "Днём (12:00–00:00 МСК) наносит 20–40 урона, ночью 10–30.",
+    },
+    "Изумруд": {
+        "type": "relic", "subtype": "gem", "effect": "emerald", "sell_price": 750,
+        "desc": "Чем меньше HP у врага, тем больше урона.",
+    },
+    "Рубин": {
+        "type": "relic", "subtype": "gem", "effect": "ruby", "sell_price": 750,
+        "desc": "10% от max HP цели по остальным врагам в комнате.",
+    },
+    "Топаз": {
+        "type": "relic", "subtype": "gem", "effect": "topaz", "sell_price": 750,
+        "desc": "×2 золота за убийство.",
+    },
+    "Аметист": {
+        "type": "relic", "subtype": "gem", "effect": "amethyst", "sell_price": 750,
+        "desc": "10% шанс заблокировать удар врага.",
+    },
+    "Янтарь": {
+        "type": "relic", "subtype": "gem", "effect": "amber", "sell_price": 750,
+        "desc": "10% шанс: следующие атаки по врагу +20% урона.",
+    },
+    "Сапфир": {
+        "type": "relic", "subtype": "gem", "effect": "sapphire", "sell_price": 750,
+        "desc": "При убийстве врага бьёт критом случайного врага в схроне.",
+    },
+    "Гранат": {
+        "type": "relic", "subtype": "gem", "effect": "garnet", "sell_price": 750,
+        "desc": "+5–10 урона.",
+    },
 }
 
 LOCATIONS = {
@@ -81,7 +127,9 @@ def default_player(name: str):
         "name": name,
         "hp": 100, "max_hp": 100, "attack": 10,
         "gold": 50, "level": 1, "xp": 0, "kills": 0,
-        "inventory": [], "weapon": None, "enemy": None,
+        "inventory": [], "weapon": None, "relic": None,
+        "staff_cyclic": None, "staff_gem": None,
+        "enemy": None,
         "location": "Подземелье",
         "dead_until": 0,
         "next_crit": False,
@@ -141,6 +189,13 @@ def load_players():
             p.setdefault("dungeon_ready", False)
             p.setdefault("dungeon_next_time", 0)
             p.setdefault("_uid", None)
+            p.setdefault("relic", None)
+            p.setdefault("staff_cyclic", None)
+            p.setdefault("staff_gem", None)
+            if "staff_gems" in p and p["staff_gems"]:
+                if not p.get("staff_gem"):
+                    p["staff_gem"] = p["staff_gems"][0]
+                p.pop("staff_gems", None)
     except (json.JSONDecodeError, ValueError, OSError):
         players.clear()
 
