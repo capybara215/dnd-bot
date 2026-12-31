@@ -12,8 +12,8 @@ from data import (
 from keyboards import main_menu_kb, pvp_menu_kb, pvp_find_kb, pvp_arena_kb, pvp_block_kb, pvp_hit_kb
 from utils import roll_player_attack, roll_enemy_attack, roll_potion_heal, format_breakdown, active_buff, tick_buffs_after_enemy
 
-active_challenges = {}   # user_id -> {"created": ts}
-active_pvp = {}          # user_id -> {"opponent": id, "turn": id, ...}
+active_challenges = {}
+active_pvp = {}
 
 TURN_TIMEOUT = 30
 POTION_LIMIT_LOW = 4
