@@ -18,6 +18,7 @@ def stats_text(p):
         )
     else:
         dmg_line = f"⚔️ Урон: {p['attack']} (без оружия)"
+    pvp_line = f"🥊 Ринг: {p.get('pvp_wins', 0)} побед / {p.get('pvp_losses', 0)} поражений"
     return (
         f"👤 {p['name']}\n"
         f"🗺 Локация: {p['location']}\n"
@@ -27,6 +28,7 @@ def stats_text(p):
         f"💰 Золото: {p['gold']}\n"
         f"⭐ Уровень: {p['level']} (XP: {p['xp']})\n"
         f"💀 Убийств: {p['kills']}\n"
+        f"{pvp_line}\n"
         f"📜 Квест: {q_text}"
     )
 
