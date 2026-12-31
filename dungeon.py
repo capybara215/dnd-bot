@@ -13,6 +13,7 @@ from aiogram.types import (
 from data import ENEMIES, WEAPONS, LOCATIONS, get_player, save_players, is_dead, dead_remaining, mark_dead
 from keyboards import main_menu_kb
 from utils import roll_player_attack, roll_enemy_attack, roll_potion_heal
+from forest import is_gathering
 
 from PIL import Image, ImageDraw
 
@@ -501,6 +502,9 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
 def register(dp):
     @dp.callback_query(F.data == "dungeon:enter")
     async def cb_enter(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
@@ -517,6 +521,9 @@ def register(dp):
 
     @dp.callback_query(F.data.startswith("dun:move:"))
     async def cb_move(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -536,6 +543,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:loot")
     async def cb_loot(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -557,6 +567,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:exit")
     async def cb_exit(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.pop(callback.from_user.id, None)
         if d is None:
@@ -572,6 +585,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:attack")
     async def cb_attack(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -598,6 +614,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:flee")
     async def cb_flee(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -618,6 +637,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:potion")
     async def cb_potion(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -635,6 +657,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:spear")
     async def cb_spear(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
@@ -654,6 +679,9 @@ def register(dp):
 
     @dp.callback_query(F.data == "dun:crossbow")
     async def cb_crossbow(callback: CallbackQuery):
+        if is_gathering(callback.from_user.id):
+            await callback.answer("Идёт сбор реагентов. Заверши его сначала.", show_alert=True)
+            return
         p = get_player(callback.from_user.id)
         d = active_dungeons.get(callback.from_user.id)
         if p is None or d is None:
