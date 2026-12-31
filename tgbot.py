@@ -7,7 +7,7 @@ from aiogram.types import Message, CallbackQuery
 
 from data import (
     get_player, create_player, load_players, save_players,
-    is_dead, dead_remaining,
+    is_dead, dead_remaining, track_msg, clear_bot_msgs,
 )
 from keyboards import main_menu_kb
 from utils import safe_edit
@@ -58,10 +58,12 @@ async def cmd_start(message: Message):
         await message.answer(f"Ты погиб. Подожди {dead_remaining(p, message.from_user.id)} секунд.")
         return
     save_players()
-    await message.answer(
+    await clear_bot_msgs(bot, p, message.chat.id)
+    msg = await message.answer(
         f"С возвращением, {p['name']}! Выбери действие:",
         reply_markup=main_menu_kb(message.from_user.id),
     )
+    track_msg(p, msg)
 
 
 @dp.message(Command("menu"))
@@ -73,7 +75,9 @@ async def cmd_menu(message: Message):
     if is_dead(p, message.from_user.id):
         await message.answer(f"Ты погиб. Подожди {dead_remaining(p, message.from_user.id)} секунд.")
         return
-    await message.answer("Главное меню:", reply_markup=main_menu_kb(message.from_user.id))
+    await clear_bot_msgs(bot, p, message.chat.id)
+    msg = await message.answer("Главное меню:", reply_markup=main_menu_kb(message.from_user.id))
+    track_msg(p, msg)
 
 
 @dp.message(F.text & ~F.text.startswith("/"))
@@ -85,12 +89,14 @@ async def handle_name(message: Message):
         await message.answer("Ник должен быть от 1 до 32 символов. Попробуй ещё раз.")
         return
     awaiting_name.discard(message.from_user.id)
-    create_player(message.from_user.id, name)
+    p = create_player(message.from_user.id, name)
     save_players()
-    await message.answer(
+    await clear_bot_msgs(bot, p, message.chat.id)
+    msg = await message.answer(
         f"Добро пожаловать, {name}! Выбери действие:",
         reply_markup=main_menu_kb(message.from_user.id),
     )
+    track_msg(p, msg)
 
 
 @dp.callback_query(F.data == "menu")
@@ -103,7 +109,12 @@ async def cb_menu(callback: CallbackQuery):
         await callback.answer("Сначала /start", show_alert=True)
         return
     await callback.answer()
-    await safe_edit(callback.message, "Главное меню. Выбери действие:", main_menu_kb(callback.from_user.id))
+    await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+    msg = await callback.message.answer(
+        "Главное меню. Выбери действие:",
+        reply_markup=main_menu_kb(callback.from_user.id),
+    )
+    track_msg(p, msg)
 
 
 async def main():
