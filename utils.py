@@ -33,6 +33,13 @@ def roll_weapon_damage(weapon_name, guaranteed_crit=False):
     return dmg, is_crit
 
 
+def active_buff(p, buff_type):
+    for b in p.get("buffs", []):
+        if b["type"] == buff_type and b["turns"] > 0:
+            return True
+    return False
+
+
 def roll_player_attack(p, target=None, guaranteed_crit=False):
     weapon = p.get("weapon")
     is_crit = False
@@ -69,7 +76,33 @@ def roll_player_attack(p, target=None, guaranteed_crit=False):
     if p.get("relic") == "Амулет антизелени" and target and target["name"] in ("Гоблин", "Орк", "Огр"):
         dmg *= 1.1
 
+    if active_buff(p, "rage"):
+        dmg *= 1.5
+
     return int(dmg), is_crit
+
+
+def apply_buffs_start_of_turn(p):
+    lines = []
+    for b in p.get("buffs", []):
+        if b["turns"] <= 0:
+            continue
+        if b["type"] == "regen":
+            p["hp"] = min(p["max_hp"], p["hp"] + 10)
+            lines.append("💚 Регенерация: +10 HP")
+    return lines
+
+
+def tick_buffs_after_enemy(p):
+    lines = []
+    for b in p.get("buffs", []):
+        if b["turns"] > 0:
+            b["turns"] -= 1
+            if b["turns"] == 0:
+                names = {"rage": "Ярость", "stone": "Каменная кожа", "regen": "Регенерация"}
+                lines.append(f"⏳ Эффект «{names.get(b['type'], b['type'])}» закончился.")
+    p["buffs"] = [b for b in p.get("buffs", []) if b["turns"] > 0]
+    return lines
 
 
 def roll_enemy_attack(enemy):
