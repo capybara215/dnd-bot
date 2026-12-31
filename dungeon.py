@@ -10,7 +10,10 @@ from aiogram.types import (
     BufferedInputFile, InputMediaPhoto,
 )
 
-from data import ENEMIES, WEAPONS, LOCATIONS, get_player, save_players, is_dead, dead_remaining, mark_dead
+from data import (
+    ENEMIES, WEAPONS, LOCATIONS, get_player, save_players,
+    is_dead, dead_remaining, mark_dead, track_msg, clear_bot_msgs,
+)
 from keyboards import main_menu_kb
 from utils import roll_player_attack, roll_enemy_attack, roll_potion_heal
 from forest import is_gathering
@@ -47,7 +50,6 @@ def load_icon_fixed(name, w, h):
     return None
 
 
-# --- размеры иконок (уменьшены) ---
 ROOM_ICON_SIZE = 90
 PLAYER_ICON_SIZE = 34
 ENEMY_ICON_SIZE = 28
@@ -244,6 +246,7 @@ def render_map(dungeon, player=None):
     size = dungeon.get("size", 3)
     cell = 100 if size == 5 else 140
     canvas_size = size * cell
+
     if BACKGROUND:
         bg = BACKGROUND.copy().resize((canvas_size, canvas_size))
         img = bg.convert("RGB")
@@ -251,6 +254,31 @@ def render_map(dungeon, player=None):
         img = Image.new("RGB", (canvas_size, canvas_size), (245, 245, 245))
     d = ImageDraw.Draw(img)
     rooms = dungeon["rooms"]
+
+    # коридоры
+    corr_thickness = max(12, cell // 10)
+    corr_length = cell - 30
+    for pos, room in rooms.items():
+        x, y = pos
+        cx, cy = x * cell + cell // 2, y * cell + cell // 2
+        for (dx, dy), nb in room["neighbors"].items():
+            nx, ny = nb
+            ncx, ncy = nx * cell + cell // 2, ny * cell + cell // 2
+            mx, my = (cx + ncx) // 2, (cy + ncy) // 2
+            if abs(dx) == 1:
+                icon = CORR_H
+                if icon:
+                    resized = icon.resize((corr_length, corr_thickness))
+                    paste_icon(img, resized, mx, my)
+                else:
+                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
+            elif abs(dy) == 1:
+                icon = CORR_V
+                if icon:
+                    resized = icon.resize((corr_thickness, corr_length))
+                    paste_icon(img, resized, mx, my)
+                else:
+                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
 
     # комнаты
     for pos, room in rooms.items():
@@ -281,32 +309,7 @@ def render_map(dungeon, player=None):
                 color = (235, 235, 235)
             d.rectangle([x0, y0, x1, y1], fill=color, outline="black", width=3)
 
-    # коридоры поверх комнат, серым как туман
-    corr_thickness = max(12, cell // 10)
-    corr_length = cell - 30
-    for pos, room in rooms.items():
-        x, y = pos
-        cx, cy = x * cell + cell // 2, y * cell + cell // 2
-        for (dx, dy), nb in room["neighbors"].items():
-            nx, ny = nb
-            ncx, ncy = nx * cell + cell // 2, ny * cell + cell // 2
-            mx, my = (cx + ncx) // 2, (cy + ncy) // 2
-            if abs(dx) == 1:
-                icon = CORR_H
-                if icon:
-                    resized = icon.resize((corr_length, corr_thickness))
-                    paste_icon(img, resized, mx, my)
-                else:
-                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
-            elif abs(dy) == 1:
-                icon = CORR_V
-                if icon:
-                    resized = icon.resize((corr_thickness, corr_length))
-                    paste_icon(img, resized, mx, my)
-                else:
-                    d.line([cx, cy, ncx, ncy], fill=(128, 128, 128), width=corr_thickness)
-
-    # враги, лут, игрок
+    # враги и игрок
     for pos, room in rooms.items():
         if not room["visited"]:
             continue
@@ -328,14 +331,19 @@ def render_map(dungeon, player=None):
                     d.rectangle([ex - 10, ey - 10, ex + 10, ey + 10], fill=(200, 60, 60), outline="black")
                 draw_hp_bar(d, ex - 25, ey + 22, e["hp"], e["max_hp"], width=50)
 
-        if room["loot"]:
-            paste_icon(img, ICON_LOOT, x1 - 12, y1 - 12)
-            if ICON_STAR:
-                paste_icon(img, ICON_STAR, x1 - 12, y0 + 12)
-
         if pos == dungeon["pos"]:
             paste_icon(img, ICON_PLAYER, cx, cy + 16)
 
+    # звёздочки
+    if ICON_STAR:
+        for pos, room in rooms.items():
+            if not room["visited"]:
+                continue
+            if room["loot"]:
+                x, y = pos
+                x0, y0 = x * cell + 15, y * cell + 15
+                x1, y1 = x0 + cell - 30, y0 + cell - 30
+                paste_icon(img, ICON_STAR, x1 - 12, y0 + 12)
     if all_cleared(dungeon) and ICON_STAR:
         paste_icon(img, ICON_STAR, canvas_size - 18, canvas_size - 18)
 
@@ -434,9 +442,11 @@ async def send_dungeon(callback, user_id):
         except Exception:
             pass
 
+    await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
     msg = await callback.message.answer_photo(map_buf, caption=caption, reply_markup=kb)
     d["msg_id"] = msg.message_id
     d["chat_id"] = msg.chat.id
+    track_msg(p, msg)
 
 
 def enemy_counterattack(p, enemy):
@@ -610,7 +620,9 @@ def register(dp):
             except Exception:
                 pass
         await callback.answer("Схрон разрушен")
-        await callback.message.answer("🚪 Ты вышел. Схрон обрушился, оставшийся лут потерян.", reply_markup=main_menu_kb(callback.from_user.id))
+        await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+        msg = await callback.message.answer("🚪 Ты вышел. Схрон обрушился, оставшийся лут потерян.", reply_markup=main_menu_kb(callback.from_user.id))
+        track_msg(p, msg)
 
     @dp.callback_query(F.data == "dun:attack")
     async def cb_attack(callback: CallbackQuery):
@@ -634,10 +646,12 @@ def register(dp):
                 except Exception:
                     pass
             active_dungeons.pop(callback.from_user.id, None)
-            await callback.message.answer(
+            await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+            msg = await callback.message.answer(
                 "💀💀💀\n\n# ТЫ ПОГИБ\n\nСхрон обрушился. Возврат в меню.",
                 reply_markup=kb,
             )
+            track_msg(p, msg)
         else:
             await send_dungeon(callback, callback.from_user.id)
 
@@ -728,9 +742,11 @@ def register(dp):
                 except Exception:
                     pass
             active_dungeons.pop(callback.from_user.id, None)
-            await callback.message.answer(
+            await clear_bot_msgs(callback.bot, p, callback.message.chat.id)
+            msg = await callback.message.answer(
                 "💀💀💀\n\n# ТЫ ПОГИБ\n\nСхрон обрушился. Возврат в меню.",
                 reply_markup=kb,
             )
+            track_msg(p, msg)
         else:
             await send_dungeon(callback, callback.from_user.id)
