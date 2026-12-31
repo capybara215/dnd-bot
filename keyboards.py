@@ -1,6 +1,6 @@
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
-from data import WEAPONS, LOCATIONS, DEV_USER_ID
+from data import WEAPONS, LOCATIONS, DEV_USER_ID, get_player
 
 
 def main_menu_kb(user_id=None):
@@ -13,6 +13,9 @@ def main_menu_kb(user_id=None):
          InlineKeyboardButton(text="📊 Статистика", callback_data="stats")],
         [InlineKeyboardButton(text="🏆 Топ", callback_data="top")],
     ]
+    p = get_player(user_id) if user_id is not None else None
+    if p and p.get("location") == "Лес":
+        rows.insert(1, [InlineKeyboardButton(text="🌿 Добыча реагентов", callback_data="forest:menu")])
     if user_id == DEV_USER_ID:
         rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -28,7 +31,7 @@ def shop_kb(p):
     rows = []
     for name, data in WEAPONS.items():
         if "price" not in data:
-            continue  # вражеское оружие, реагенты без цены и т.п.
+            continue
         is_consumable = data.get("type") == "consumable"
         is_book = data.get("type") == "book"
         owned = name in p["inventory"]
