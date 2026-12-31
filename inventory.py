@@ -30,6 +30,10 @@ def item_icon(item):
         return "🧪"
     if w.get("type") == "relic" or w.get("relic"):
         return "🔮"
+    if w.get("type") == "reagent":
+        return "🌿"
+    if w.get("type") == "book":
+        return "📖"
     return "🗡"
 
 
@@ -46,14 +50,19 @@ def inventory_kb(p):
         )])
     if not rows:
         rows.append([InlineKeyboardButton(text="Инвентарь пуст", callback_data="inv:empty")])
+    rows.append([InlineKeyboardButton(text="🥣 Котёл", callback_data="cauldron:open")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def item_text(item, count, p):
     w = WEAPONS[item]
-    lines = []
     icon = item_icon(item)
+    if w.get("type") == "book":
+        return f"📖 {item}\n{w.get('desc', '')}"
+    if w.get("type") == "reagent":
+        return f"🌿 {item}\n{w.get('desc', '')}\nЦена продажи: {w.get('sell_price', 0)}g"
+    lines = []
     if w.get("type") == "weapon" and not w.get("relic"):
         lines.append(f"🗡 {item}")
         lines.append(f"Урон: {w['dmg_min']}–{w['dmg_max']}")
@@ -78,6 +87,8 @@ def item_text(item, count, p):
             lines.append(f"Восстанавливает {w['heal_min']}–{w['heal_max']} HP")
         elif w.get("effect") == "crit_weapon":
             lines.append("Следующий удар наносит крит-урон текущего оружия")
+        elif w.get("effect") == "buff":
+            lines.append(w.get("desc", "Эффект"))
         if "price" in w:
             lines.append(f"Цена: {w['price']}g")
         lines.append("Используется только в бою.")
@@ -100,6 +111,8 @@ def item_kb(p, item):
                 rows.append([InlineKeyboardButton(text="✅ Экипировано", callback_data="inv:equipped")])
             else:
                 rows.append([InlineKeyboardButton(text="Экипировать", callback_data=f"inv:equip:{item}")])
+    elif w.get("type") == "book":
+        rows.append([InlineKeyboardButton(text="📖 Открыть", callback_data="book:open")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="inventory")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
