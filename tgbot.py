@@ -48,7 +48,8 @@ book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
 
-awaiting_name = set()
+# временный «ожидающий» игрок, если аккаунта ещё нет (до ввода ника)
+awaiting_new = set()
 
 
 def name_taken(name: str) -> bool:
@@ -58,11 +59,33 @@ def name_taken(name: str) -> bool:
     return False
 
 
+def is_awaiting_name(user_id: int) -> bool:
+    p = get_player(user_id)
+    if p is not None:
+        return bool(p.get("awaiting_name"))
+    return user_id in awaiting_new
+
+
+def set_awaiting_name(user_id: int, value: bool):
+    p = get_player(user_id)
+    if p is not None:
+        p["awaiting_name"] = value
+        save_players()
+    else:
+        if value:
+            awaiting_new.add(user_id)
+        else:
+            awaiting_new.discard(user_id)
+
+
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
     p = get_player(message.from_user.id)
     if p is None:
-        awaiting_name.add(message.from_user.id)
+        awaiting_new.add(message.from_user.id)
+        await message.answer("Как тебя зовут, путник? Напиши свой ник.")
+        return
+    if p.get("awaiting_name"):
         await message.answer("Как тебя зовут, путник? Напиши свой ник.")
         return
     if is_dead(p, message.from_user.id):
@@ -83,6 +106,9 @@ async def cmd_menu(message: Message):
     if p is None:
         await message.answer("Сначала /start")
         return
+    if p.get("awaiting_name"):
+        await message.answer("Сначала введи ник.")
+        return
     if is_dead(p, message.from_user.id):
         await message.answer(f"Ты погиб. Подожди {dead_remaining(p, message.from_user.id)} секунд.")
         return
@@ -93,7 +119,8 @@ async def cmd_menu(message: Message):
 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def handle_name(message: Message):
-    if message.from_user.id not in awaiting_name:
+    uid = message.from_user.id
+    if uid not in awaiting_new and not is_awaiting_name(uid):
         return
     name = message.text.strip()
     if not name or len(name) > 32:
@@ -102,13 +129,18 @@ async def handle_name(message: Message):
     if name_taken(name):
         await message.answer("Этот ник уже занят. Придумай другой.")
         return
-    awaiting_name.discard(message.from_user.id)
-    p = create_player(message.from_user.id, name)
+    awaiting_new.discard(uid)
+    p = get_player(uid)
+    if p is None:
+        p = create_player(uid, name)
+    else:
+        p["name"] = name
+        p["awaiting_name"] = False
     save_players()
     await clear_bot_msgs(bot, p, message.chat.id)
     msg = await message.answer(
         f"Добро пожаловать, {name}! Выбери действие:",
-        reply_markup=main_menu_kb(message.from_user.id),
+        reply_markup=main_menu_kb(uid),
     )
     track_msg(p, msg)
 
