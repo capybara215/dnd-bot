@@ -1,5 +1,5 @@
 from aiogram import F
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import CallbackQuery
 
 from data import LOCATIONS, get_player, save_players
 from keyboards import locations_kb
@@ -15,19 +15,6 @@ def locations_text(p):
         f"Враги здесь: {', '.join(loc['enemies']) if loc['enemies'] else 'нет'}\n"
         f"Твой уровень: {p['level']}"
     )
-
-
-def location_actions_kb(p):
-    rows = []
-    if p["location"] == "Лес":
-        rows.append([InlineKeyboardButton(text="🌿 Добыча реагентов", callback_data="forest:menu")])
-    if p["location"] == "Подземелье":
-        rows.append([InlineKeyboardButton(text="⛏️ Добыча руды", callback_data="mining:menu")])
-    if p["location"] == "Город":
-        rows.append([InlineKeyboardButton(text="🏘️ Город", callback_data="city:menu")])
-    rows.append([InlineKeyboardButton(text="⬅️ К локациям", callback_data="locations")])
-    rows.append([InlineKeyboardButton(text="🏠 В меню", callback_data="menu")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def register(dp):
@@ -51,15 +38,15 @@ def register(dp):
             await callback.answer("Нет такой локации", show_alert=True)
             return
         if p["level"] < LOCATIONS[name]["min_level"]:
-            await callback.answer("Уровень слишком мал", show_alert=True)
+            await callback.answer("Локация ещё закрыта", show_alert=True)
             return
         if p["enemy"] is not None:
             await callback.answer("Сначала закончи бой на арене!", show_alert=True)
             return
         p["location"] = name
         save_players()
-        await callback.answer(f"Перемещение: {name}")
-        await safe_edit(callback.message, locations_text(p), location_actions_kb(p))
+        await callback.answer(f"Выбрана локация: {name}")
+        await safe_edit(callback.message, locations_text(p), locations_kb(p))
 
     @dp.callback_query(F.data == "locations:locked")
     async def cb_locked(callback: CallbackQuery):
