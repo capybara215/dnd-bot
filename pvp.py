@@ -12,6 +12,7 @@ from data import (
 )
 from keyboards import (
     main_menu_kb, pvp_menu_kb, pvp_find_kb, pvp_round_kb, pvp_potion_kb,
+    pvp_waiting_kb,
 )
 from utils import (
     roll_player_attack, roll_enemy_attack, roll_potion_heal,
@@ -26,6 +27,19 @@ POTION_LIMIT_LOW = 4
 POTION_LIMIT_HIGH = 3
 SPEAR_LIMIT_LOW = 3
 SPEAR_LIMIT_HIGH = 2
+
+FACTS = [
+    "Улитки могут спать до трёх лет.",
+    "Мёд не портится тысячелетиями.",
+    "У осьминога три сердца.",
+    "Бананы — это ягоды.",
+    "Коалы спят почти 20 часов в сутки.",
+    "Пингвины не умеют летать, зато отлично плавают.",
+    "Крокодилы не могут высунуть язык.",
+    "Совы не могут вращать глазами.",
+    "Слоны — единственные млекопитающие, которые не умеют прыгать.",
+    "У жирафа столько же шейных позвонков, сколько у человека.",
+]
 
 DIGITS = {"0": "0️⃣", "1": "1️⃣", "2": "2️⃣", "3": "3️⃣", "4": "4️⃣",
           "5": "5️⃣", "6": "6️⃣", "7": "7️⃣", "8": "8️⃣", "9": "9️⃣"}
@@ -115,9 +129,11 @@ def cancel_challenge(user_id):
     active_challenges.pop(user_id, None)
 
 
-async def notify_active_players(bot, creator_id, creator_name):
+async def notify_active_now(bot, creator_id, creator_name):
+    """Сразу при создании вызова: активным (last_seen <= 10 сек) — 'жаждет крови'.
+    Если никого нет — создателю 'Никто не услышал твой зов'."""
     now = time.time()
-    notified = 0
+    active_ids = []
     for uid, pl in players.items():
         if not isinstance(pl, dict):
             continue
@@ -128,12 +144,18 @@ async def notify_active_players(bot, creator_id, creator_name):
         if is_dead(pl, uid):
             continue
         if now - pl.get("last_seen", 0) <= 10:
+            active_ids.append(uid)
+    if not active_ids:
+        try:
+            await bot.send_message(creator_id, "Никто не услышал твой зов.")
+        except Exception:
+            pass
+    else:
+        for uid in active_ids:
             try:
-                await bot.send_message(uid, f"«{creator_name}» жаждет крови! Зайди на ринг, чтобы сразиться.")
-                notified += 1
+                await bot.send_message(uid, f"«{creator_name}» жаждет крови!")
             except Exception:
                 pass
-    return notified
 
 
 async def start_duel(bot, p1_id, p2_id):
@@ -161,7 +183,6 @@ async def start_duel(bot, p1_id, p2_id):
     active_pvp[p2_id] = {"opponent": p1_id, **state}
     active_pvp[p1_id]["_uid"] = p1_id
     active_pvp[p2_id]["_uid"] = p2_id
-    # запускаем таймеры для обоих
     for uid in (p1_id, p2_id):
         asyncio.create_task(round_timeout(bot, uid, state["turn_tokens"][uid]))
     return True
@@ -183,7 +204,6 @@ async def round_timeout(bot, uid, token):
         return
     if state["ready"].get(uid):
         return
-    # АФК
     opp_id = state.get("opponent")
     clear_pvp(uid)
     p = get_player(uid)
@@ -264,12 +284,23 @@ def register(dp):
             await callback.answer("У тебя уже есть заявка", show_alert=True)
             return
         create_challenge(callback.from_user.id)
-        await callback.answer("Заявка создана")
-        notified = await notify_active_players(callback.bot, callback.from_user.id, p["name"])
-        text = "🥊 Ринг\n\nЗаявка создана. Ждём противника."
-        if notified == 0:
-            text += "\n\n«Никто не услышал твой зов»"
-        await callback.message.edit_text(text, reply_markup=pvp_menu_kb())
+        await callback.answer("Вызов создан")
+        fact = random.choice(FACTS)
+        text = (
+            "🥊 Вызов создан, ожидание противника...\n\n"
+            f"🐌 {fact}\n\n"
+            "Как только кто-то зайдёт на ринг — бой начнётся."
+        )
+        await callback.message.edit_text(text, reply_markup=pvp_waiting_kb())
+        await notify_active_now(callback.bot, callback.from_user.id, p["name"])
+
+    @dp.callback_query(F.data == "pvp_close_challenge")
+    async def cb_pvp_close_challenge(callback: CallbackQuery):
+        uid = callback.from_user.id
+        if uid in active_challenges:
+            cancel_challenge(uid)
+        await callback.answer("Вызов закрыт")
+        await callback.message.edit_text("Вызов закрыт. Ты в меню.", reply_markup=main_menu_kb(uid))
 
     @dp.callback_query(F.data == "pvp_find")
     async def cb_pvp_find(callback: CallbackQuery):
@@ -362,7 +393,6 @@ def register(dp):
             state["ready"][uid] = True
             await callback.answer("Готов")
             await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
-            # если оба готовы — разрешаем раунд
             if all(state["ready"].values()):
                 await resolve_round(callback.bot, state, p, opp)
             return
@@ -400,11 +430,8 @@ def register(dp):
             save_players()
             await callback.answer("Копьё активировано")
             await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
-            # сопернику
             try:
-                opp_state = active_pvp.get(opp_id)
-                if opp_state:
-                    await callback.bot.send_message(opp_id, f"«{p['name']}» использовал 🗡 Копьё")
+                await callback.bot.send_message(opp_id, f"«{p['name']}» использовал 🗡 Копьё")
             except Exception:
                 pass
             return
@@ -427,19 +454,15 @@ def register(dp):
                 bt = w.get("buff_type")
                 turns = w.get("buff_turns", 3)
                 p.setdefault("buffs", []).append({"type": bt, "turns": turns})
-                heal = 0
             else:
                 await callback.answer("Это нельзя использовать", show_alert=True)
                 return
-            if w.get("effect") == "buff" and bt == "rage":
-                p["hp"] = p["hp"]
-            p["inventory"].remove(item)
             limit = get_potion_limit(p, opp)
             used = state.get("p1_potions", 0) if uid == state.get("_uid") else state.get("p2_potions", 0)
             if used >= limit:
                 await callback.answer("Лимит зелий исчерпан", show_alert=True)
-                p["inventory"].append(item)  # возврат
                 return
+            p["inventory"].remove(item)
             if uid == state.get("_uid"):
                 state["p1_potions"] = used + 1
             else:
@@ -461,11 +484,8 @@ def register(dp):
 
 
 async def resolve_round(bot, state, p1, p2):
-    """Оба готовы — оба бьют друг друга."""
-    # сохраняем для показа
     state["last_block"] = {uid: state["blocks"].get(uid) for uid in (p1["_uid"], p2["_uid"])}
     state["last_hit_part"] = {uid: state["hits_choice"].get(uid) for uid in (p1["_uid"], p2["_uid"])}
-    # урон
     results = {}
     for attacker, defender in ((p1, p2), (p2, p1)):
         a_id = attacker["_uid"]
@@ -484,7 +504,6 @@ async def resolve_round(bot, state, p1, p2):
             if crit:
                 res = "💥 КРИТ! " + res
             results[a_id] = (dmg, crit, parts, res)
-    # проверка победы
     loser = None
     winner = None
     if p1["hp"] <= 0:
@@ -517,10 +536,8 @@ async def resolve_round(bot, state, p1, p2):
                 pass
         return
 
-    # следующий раунд
     next_round(state, p1["_uid"], p2["_uid"])
     state["last_actions"] = []
-    # обновляем active_pvp
     for uid in (p1["_uid"], p2["_uid"]):
         if uid in active_pvp:
             active_pvp[uid]["last_block"] = state["last_block"]
@@ -531,10 +548,8 @@ async def resolve_round(bot, state, p1, p2):
             active_pvp[uid]["blocks"] = state["blocks"]
             active_pvp[uid]["hits_choice"] = state["hits_choice"]
             active_pvp[uid]["turn_tokens"] = state["turn_tokens"]
-    # таймеры заново
     for uid in (p1["_uid"], p2["_uid"]):
         asyncio.create_task(round_timeout(bot, uid, state["turn_tokens"][uid]))
-    # сообщения обоим
     for uid, p, opp in ((p1["_uid"], p1, p2), (p2["_uid"], p2, p1)):
         text = pvp_round_text(p, opp, state)
         kb = pvp_round_kb(p, state)
