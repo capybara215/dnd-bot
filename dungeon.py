@@ -83,6 +83,8 @@ ENEMY_ICONS = {
     "Орк": load_icon("enemy_orc.png", ENEMY_ICON_SIZE),
     "Огр": load_icon("enemy_ogre.png", ENEMY_ICON_SIZE),
     "Тёмный маг": load_icon("enemy_mage.png", ENEMY_ICON_SIZE),
+    "Паук": load_icon("enemy_spider.png", ENEMY_ICON_SIZE),
+    "Мать пауков": load_icon("enemy_mother_spider.png", ENEMY_ICON_SIZE),
 }
 
 
@@ -180,13 +182,7 @@ def generate_dungeon(user_id, level, location):
     if relic_room:
         for (dx, dy), nb in rooms[relic_room]["neighbors"].items():
             adjacent_to_relic.add(nb)
-if relic_room and size == 5:
-    opposite = (size - 1 - relic_room[0], size - 1 - relic_room[1])
-    if opposite in rooms and opposite != start and not rooms[opposite]["enemies"]:
-        e = deepcopy(ENEMIES["Мать пауков"])
-        e["name"] = "Мать пауков"
-        rooms[opposite]["enemies"].append(e)
-        rooms[opposite]["cleared"] = False
+
     enemy_rooms = [pos for pos in rooms if pos != start and pos != relic_room]
     random.shuffle(enemy_rooms)
     for pos in enemy_rooms:
@@ -221,6 +217,17 @@ if relic_room and size == 5:
             spawned += 1
         if room["enemies"]:
             room["cleared"] = False
+
+    # Мать пауков в 5x5 схроне в комнате напротив реликвии
+    if relic_room and size == 5:
+        opposite = (size - 1 - relic_room[0], size - 1 - relic_room[1])
+        if opposite in rooms and opposite != start:
+            room = rooms[opposite]
+            if not room["relic"]:
+                e = deepcopy(ENEMIES["Мать пауков"])
+                e["name"] = "Мать пауков"
+                room["enemies"].append(e)
+                room["cleared"] = False
 
     dungeon = {
         "rooms": rooms,
@@ -523,6 +530,13 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
         p["gold"] += gold
         p["xp"] += xp
 
+        # дроп паутины
+        drop = ENEMIES.get(enemy["name"], {}).get("loot_chance")
+        if drop:
+            for item, chance in drop.items():
+                if random.random() < chance:
+                    p["inventory"].append(item)
+
         if p.get("staff_gem") == "Сапфир":
             candidates = []
             for r in d["rooms"].values():
@@ -535,6 +549,16 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
                 target["hp"] -= dmg2
                 if target["hp"] < 0:
                     target["hp"] = 0
+
+        # мать пауков распадается на пауков
+        if enemy["name"] == "Мать пауков":
+            for _ in range(random.randint(3, 4)):
+                e2 = deepcopy(ENEMIES["Паук"])
+                e2["name"] = "Паук"
+                room["enemies"].append(e2)
+            room["cleared"] = False
+            save_players()
+            return f"{prefix}{breakdown}\nТы победил {enemy['name']}! +{gold} золота, +{xp} XP.\nОна распалась на пауков!", battle_kb(p), False
 
         next_enemy = current_enemy(room)
         if next_enemy is None:
