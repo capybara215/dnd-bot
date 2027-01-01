@@ -1,6 +1,7 @@
 import asyncio
 import random
 import time
+from collections import Counter
 
 from aiogram import F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
@@ -10,22 +11,28 @@ from data import (
     mark_dead, WEAPONS, track_msg, clear_bot_msgs,
 )
 from keyboards import (
-    main_menu_kb, pvp_menu_kb, pvp_find_kb, pvp_arena_kb,
-    pvp_block_kb, pvp_hit_kb,
+    main_menu_kb, pvp_menu_kb, pvp_find_kb, pvp_round_kb, pvp_potion_kb,
 )
 from utils import (
     roll_player_attack, roll_enemy_attack, roll_potion_heal,
-    format_breakdown, active_buff, tick_buffs_after_enemy,
+    format_breakdown,
 )
 
 active_challenges = {}
 active_pvp = {}
 
-TURN_TIMEOUT = 30
+ROUND_TIMEOUT = 60
 POTION_LIMIT_LOW = 4
 POTION_LIMIT_HIGH = 3
 SPEAR_LIMIT_LOW = 3
 SPEAR_LIMIT_HIGH = 2
+
+DIGITS = {"0": "0️⃣", "1": "1️⃣", "2": "2️⃣", "3": "3️⃣", "4": "4️⃣",
+          "5": "5️⃣", "6": "6️⃣", "7": "7️⃣", "8": "8️⃣", "9": "9️⃣"}
+
+
+def num_emoji(n: int) -> str:
+    return "".join(DIGITS.get(ch, ch) for ch in str(int(n)))
 
 
 def update_last_seen(user_id):
@@ -50,15 +57,50 @@ def get_spear_limit(p1, p2):
     return SPEAR_LIMIT_LOW if p1["level"] < p2["level"] else SPEAR_LIMIT_HIGH
 
 
-def pvp_text(p, opp, state):
-    return (
-        f"🥊 Ринг\n\n"
-        f"«{p['name']}»: {p['hp']}/{p['max_hp']} HP\n"
-        f"«{opp['name']}»: {opp['hp']}/{opp['max_hp']} HP\n\n"
-        f"Ход: {'твой' if state['turn'] == p['_uid'] else 'соперника'}\n"
-        f"Блок: {state.get('block', '—')}\n"
-        f"Удары: {state.get('hits', '—')}"
+def pvp_round_text(p, opp, state):
+    uid = p["_uid"]
+    oid = opp["_uid"]
+    round_num = state.get("round", 1)
+
+    def block_line(player_id):
+        b = state.get("last_block", {}).get(player_id)
+        h = state.get("last_hit_part", {}).get(player_id)
+        r = state.get("last_result", {}).get(player_id, "")
+        lines = []
+        if r:
+            lines.append(r)
+        if b:
+            lines.append(f"🛡️ в прошлом раунде блокировал: {b}")
+        if h:
+            lines.append(f"⚔️ в прошлом раунде бил в: {h}")
+        return "\n".join(lines)
+
+    p_line = block_line(uid)
+    o_line = block_line(oid)
+    p_hp = num_emoji(p["hp"])
+    o_hp = num_emoji(opp["hp"])
+    p_weapon = p.get("weapon") or "нет"
+    o_weapon = opp.get("weapon") or "нет"
+
+    ready_count = sum(1 for v in state.get("ready", {}).values() if v)
+    last_actions = state.get("last_actions", [])
+    last_actions_text = "\n".join(last_actions[-3:]) if last_actions else ""
+
+    text = (
+        f"РАУНД {round_num}\n\n"
+        f"🔴{opp['name']} (лвл {opp['level']})🔴:\n"
+        f"❤️ здоровье: {o_hp}/{num_emoji(opp['max_hp'])}\n"
+        f"⚔️ оружие: {o_weapon}\n"
+        f"{o_line}\n\n"
+        f"🟢{p['name']} (лвл {p['level']})🟢:\n"
+        f"❤️ здоровье: {p_hp}/{num_emoji(p['max_hp'])}\n"
+        f"⚔️ оружие: {p_weapon}\n"
+        f"{p_line}\n\n"
     )
+    if last_actions_text:
+        text += last_actions_text + "\n\n"
+    text += f"готовы {ready_count}/2"
+    return text
 
 
 def create_challenge(user_id):
@@ -100,24 +142,28 @@ async def start_duel(bot, p1_id, p2_id):
     if p1 is None or p2 is None:
         return False
     active_challenges.pop(p1_id, None)
-    turn = random.choice([p1_id, p2_id])
     state = {
-        "turn": turn,
-        "block": None,
-        "p1_block": None,
-        "p2_block": None,
+        "round": 1,
+        "ready": {p1_id: False, p2_id: False},
+        "blocks": {},
+        "hits_choice": {},
+        "last_block": {},
+        "last_hit_part": {},
+        "last_result": {},
         "p1_potions": 0,
         "p2_potions": 0,
         "p1_spears": 0,
         "p2_spears": 0,
-        "hits": "",
-        "last_action": "",
-        "turn_token": time.time(),
+        "last_actions": [],
+        "turn_tokens": {p1_id: time.time(), p2_id: time.time()},
     }
     active_pvp[p1_id] = {"opponent": p2_id, **state}
     active_pvp[p2_id] = {"opponent": p1_id, **state}
     active_pvp[p1_id]["_uid"] = p1_id
     active_pvp[p2_id]["_uid"] = p2_id
+    # запускаем таймеры для обоих
+    for uid in (p1_id, p2_id):
+        asyncio.create_task(round_timeout(bot, uid, state["turn_tokens"][uid]))
     return True
 
 
@@ -128,52 +174,61 @@ def clear_pvp(user_id):
         active_pvp.pop(opp, None)
 
 
-async def end_duel_timeout(bot, offender_id):
-    state = active_pvp.get(offender_id)
+async def round_timeout(bot, uid, token):
+    await asyncio.sleep(ROUND_TIMEOUT)
+    state = active_pvp.get(uid)
     if state is None:
         return
+    if state["turn_tokens"].get(uid) != token:
+        return
+    if state["ready"].get(uid):
+        return
+    # АФК
     opp_id = state.get("opponent")
-    clear_pvp(offender_id)
-    p = get_player(offender_id)
+    clear_pvp(uid)
+    p = get_player(uid)
     if p is not None:
         penalty = int(p["gold"] * 0.25)
         p["gold"] -= penalty
+        afk = p.get("afk_rating", [0, 0])
+        afk[0] += 1
+        p["afk_rating"] = afk
         save_players()
         try:
-            await bot.send_message(offender_id, f"⏰ Ты не сходил вовремя. Штраф: -{penalty} золота. Бой завершён.")
+            await bot.send_message(uid, f"⏰ Ты не нажал «Готово» вовремя. Штраф: -{penalty} золота. Бой завершён.")
         except Exception:
             pass
     if opp_id is not None:
         try:
-            await bot.send_message(opp_id, "🏳️ Соперник пропустил ход. Бой завершён без побед и поражений.")
+            await bot.send_message(opp_id, "🏳️ Соперник пропустил раунд. Бой завершён без побед и поражений.")
         except Exception:
             pass
 
 
-async def timeout_task(bot, user_id, turn_token):
-    await asyncio.sleep(TURN_TIMEOUT)
-    state = active_pvp.get(user_id)
-    if state is None:
-        return
-    if state.get("turn_token") != turn_token:
-        return
-    await end_duel_timeout(bot, user_id)
-
-
-def next_turn(state, current_id):
-    opp = state["opponent"]
-    state["turn"] = opp
-    state["turn_token"] = time.time()
-    for uid in (current_id, opp):
+def next_round(state, p1_id, p2_id):
+    state["round"] += 1
+    state["ready"] = {p1_id: False, p2_id: False}
+    state["blocks"] = {}
+    state["hits_choice"] = {}
+    state["turn_tokens"] = {p1_id: time.time(), p2_id: time.time()}
+    state["last_actions"] = []
+    for uid in (p1_id, p2_id):
         if uid in active_pvp:
-            active_pvp[uid]["turn"] = opp
-            active_pvp[uid]["turn_token"] = state["turn_token"]
+            active_pvp[uid]["round"] = state["round"]
+            active_pvp[uid]["ready"] = state["ready"]
+            active_pvp[uid]["blocks"] = state["blocks"]
+            active_pvp[uid]["hits_choice"] = state["hits_choice"]
+            active_pvp[uid]["turn_tokens"] = state["turn_tokens"]
 
 
-async def send_duel_messages(bot, state, text, kb):
-    for uid in (state.get("_uid"), state.get("opponent")):
-        if uid is None:
-            continue
+async def send_round_messages(bot, state, p1_id, p2_id):
+    p1 = get_player(p1_id)
+    p2 = get_player(p2_id)
+    if p1 is None or p2 is None:
+        return
+    for uid, p, opp in ((p1_id, p1, p2), (p2_id, p2, p1)):
+        text = pvp_round_text(p, opp, state)
+        kb = pvp_round_kb(p, state)
         try:
             await bot.send_message(uid, text, reply_markup=kb)
         except Exception:
@@ -191,8 +246,7 @@ def register(dp):
             await callback.answer("Ринг доступен с 3 уровня", show_alert=True)
             return
         await callback.answer()
-        text = "🥊 Ринг\nВыбери действие:"
-        await callback.message.edit_text(text, reply_markup=pvp_menu_kb())
+        await callback.message.edit_text("🥊 Ринг\nВыбери действие:", reply_markup=pvp_menu_kb())
 
     @dp.callback_query(F.data == "pvp_create")
     async def cb_pvp_create(callback: CallbackQuery):
@@ -246,9 +300,7 @@ def register(dp):
         await callback.answer("Бой начинается!")
         await start_duel(callback.bot, opp_id, callback.from_user.id)
         state = active_pvp[callback.from_user.id]
-        text = pvp_text(p, opp, state)
-        kb = pvp_arena_kb(p)
-        await send_duel_messages(callback.bot, {"_uid": callback.from_user.id, "opponent": opp_id}, text, kb)
+        await send_round_messages(callback.bot, state, opp_id, callback.from_user.id)
 
     @dp.callback_query(F.data == "pvp_gladiators")
     async def cb_pvp_gladiators(callback: CallbackQuery):
@@ -268,160 +320,225 @@ def register(dp):
         await callback.answer()
         await callback.message.edit_text("\n".join(lines), reply_markup=pvp_menu_kb())
 
-    @dp.callback_query(F.data == "pvp_block_menu")
-    async def cb_pvp_block_menu(callback: CallbackQuery):
+    @dp.callback_query(F.data.startswith("pvp_round:"))
+    async def cb_pvp_round(callback: CallbackQuery):
         uid = callback.from_user.id
         state = active_pvp.get(uid)
         if state is None:
             await callback.answer("Не в бою", show_alert=True)
             return
-        if state["turn"] != uid:
-            await callback.answer("Не твой ход", show_alert=True)
-            return
-        await callback.answer()
-        await callback.message.edit_text("Выбери часть тела для блока:", reply_markup=pvp_block_kb())
-
-    @dp.callback_query(F.data.startswith("pvp_block:"))
-    async def cb_pvp_block(callback: CallbackQuery):
-        part = callback.data.split(":")[1]
-        uid = callback.from_user.id
-        state = active_pvp.get(uid)
-        if state is None or state["turn"] != uid:
-            await callback.answer("Не твой ход", show_alert=True)
-            return
-        state["block"] = part
-        await callback.answer(f"Блок: {part}")
-        await callback.message.edit_text("Выбери, куда ударить:", reply_markup=pvp_hit_kb())
-
-    @dp.callback_query(F.data.startswith("pvp_hit:"))
-    async def cb_pvp_hit(callback: CallbackQuery):
-        part = callback.data.split(":")[1]
-        uid = callback.from_user.id
-        state = active_pvp.get(uid)
-        if state is None or state["turn"] != uid:
-            await callback.answer("Не твой ход", show_alert=True)
-            return
-        await callback.answer()
-        opp_id = state["opponent"]
+        if state["ready"].get(uid):
+            if not callback.data.endswith(":ready"):
+                await callback.answer("Ты уже готов. Нажми «Готово» ещё раз, чтобы изменить выбор.", show_alert=True)
+                return
+        action = callback.data.split(":", 1)[1]
         p = get_player(uid)
+        opp_id = state["opponent"]
         opp = get_player(opp_id)
-        if p is None or opp is None:
-            clear_pvp(uid)
+
+        if action.startswith("block:"):
+            part = action.split(":", 1)[1]
+            state["blocks"][uid] = part
+            await callback.answer(f"Блок: {part}")
+            await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
             return
-        block = state.get("block")
-        if block == part:
-            dmg = 0
-            parts = []
-            result_text = f"«{opp['name']}» заблокировал {part}! Урона нет."
-        else:
-            dmg, crit, parts = roll_player_attack(p, target=opp, guaranteed_crit=p.get("next_crit", False))
-            p["next_crit"] = False
-            opp["hp"] -= dmg
-            if opp["hp"] < 0:
-                opp["hp"] = 0
-            result_text = format_breakdown(dmg, parts)
-            if crit:
-                result_text = "💥 КРИТ! " + result_text
-        state["hits"] = f"{p['name']} → {part}: {result_text}"
-        state["last_action"] = f"«{p['name']}» ударил в {part}"
-        if opp["hp"] <= 0:
+
+        if action.startswith("hit:"):
+            part = action.split(":", 1)[1]
+            state["hits_choice"][uid] = part
+            await callback.answer(f"Удар: {part}")
+            await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
+            return
+
+        if action == "ready":
+            if state["ready"].get(uid):
+                state["ready"][uid] = False
+                await callback.answer("Готовность снята")
+                await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
+                return
+            if uid not in state["blocks"] or uid not in state["hits_choice"]:
+                await callback.answer("Сначала выбери блок и удар", show_alert=True)
+                return
+            state["ready"][uid] = True
+            await callback.answer("Готов")
+            await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
+            # если оба готовы — разрешаем раунд
+            if all(state["ready"].values()):
+                await resolve_round(callback.bot, state, p, opp)
+            return
+
+        if action == "flee":
+            await callback.answer("Ты сбежал")
             clear_pvp(uid)
-            p["pvp_wins"] = p.get("pvp_wins", 0) + 1
-            opp["pvp_losses"] = opp.get("pvp_losses", 0) + 1
-            reward = int(opp["gold"] * 0.25)
-            opp["gold"] -= reward
-            p["gold"] += reward
-            save_players()
-            await callback.message.edit_text(
-                f"🏆 Ты победил «{opp['name']}»!\nНаграда: +{reward} золота.\n\n{result_text}",
-                reply_markup=pvp_menu_kb(),
-            )
+            if p is not None:
+                penalty = int(p["gold"] * 0.25)
+                p["gold"] -= penalty
+                save_players()
+            await callback.message.edit_text("Ты сбежал. Бой завершён.", reply_markup=pvp_menu_kb())
             try:
-                await callback.bot.send_message(opp_id, f"💀 Ты проиграл «{p['name']}». Потеряно {reward} золота.")
+                await callback.bot.send_message(opp_id, "🏳️ Соперник сбежал. Бой завершён.")
             except Exception:
                 pass
             return
-        next_turn(state, uid)
-        text = pvp_text(p, opp, state)
-        kb = pvp_arena_kb(p)
-        await send_duel_messages(callback.bot, {"_uid": uid, "opponent": opp_id}, text, kb)
 
-    @dp.callback_query(F.data == "pvp_flee")
-    async def cb_pvp_flee(callback: CallbackQuery):
-        uid = callback.from_user.id
-        state = active_pvp.get(uid)
-        if state is None:
-            await callback.answer("Не в бою", show_alert=True)
-            return
-        await callback.answer("Ты сбежал")
-        opp_id = state["opponent"]
-        clear_pvp(uid)
-        p = get_player(uid)
-        if p is not None:
-            penalty = int(p["gold"] * 0.25)
-            p["gold"] -= penalty
+        if action == "spear":
+            limit = get_spear_limit(p, opp)
+            used = state.get("p1_spears", 0) if uid == state.get("_uid") else state.get("p2_spears", 0)
+            if used >= limit:
+                await callback.answer("Лимит копий исчерпан", show_alert=True)
+                return
+            if "Копьё" not in p["inventory"]:
+                await callback.answer("Нет копья", show_alert=True)
+                return
+            p["next_crit"] = True
+            p["inventory"].remove("Копьё")
+            if uid == state.get("_uid"):
+                state["p1_spears"] = used + 1
+            else:
+                state["p2_spears"] = used + 1
+            state["last_actions"].append(f"«{p['name']}» использовал 🗡 Копьё")
             save_players()
-        await callback.message.edit_text("Ты сбежал. Бой завершён.", reply_markup=pvp_menu_kb())
+            await callback.answer("Копьё активировано")
+            await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
+            # сопернику
+            try:
+                opp_state = active_pvp.get(opp_id)
+                if opp_state:
+                    await callback.bot.send_message(opp_id, f"«{p['name']}» использовал 🗡 Копьё")
+            except Exception:
+                pass
+            return
+
+        if action == "potion_menu":
+            await callback.answer()
+            await callback.message.edit_text("Выбери зелье:", reply_markup=pvp_potion_kb(p, state))
+            return
+
+        if action.startswith("potion:"):
+            item = action.split(":", 1)[1]
+            if item not in p["inventory"]:
+                await callback.answer("Нет зелья", show_alert=True)
+                return
+            w = WEAPONS.get(item, {})
+            if w.get("effect") == "heal":
+                heal = roll_potion_heal()
+                p["hp"] = min(p["max_hp"], p["hp"] + heal)
+            elif w.get("effect") == "buff":
+                bt = w.get("buff_type")
+                turns = w.get("buff_turns", 3)
+                p.setdefault("buffs", []).append({"type": bt, "turns": turns})
+                heal = 0
+            else:
+                await callback.answer("Это нельзя использовать", show_alert=True)
+                return
+            if w.get("effect") == "buff" and bt == "rage":
+                p["hp"] = p["hp"]
+            p["inventory"].remove(item)
+            limit = get_potion_limit(p, opp)
+            used = state.get("p1_potions", 0) if uid == state.get("_uid") else state.get("p2_potions", 0)
+            if used >= limit:
+                await callback.answer("Лимит зелий исчерпан", show_alert=True)
+                p["inventory"].append(item)  # возврат
+                return
+            if uid == state.get("_uid"):
+                state["p1_potions"] = used + 1
+            else:
+                state["p2_potions"] = used + 1
+            state["last_actions"].append(f"«{p['name']}» выпил 🧪 {item}")
+            save_players()
+            await callback.answer("Зелье использовано")
+            await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
+            try:
+                await callback.bot.send_message(opp_id, f"«{p['name']}» выпил 🧪 {item}")
+            except Exception:
+                pass
+            return
+
+        if action == "back":
+            await callback.answer()
+            await callback.message.edit_text(pvp_round_text(p, opp, state), reply_markup=pvp_round_kb(p, state))
+            return
+
+
+async def resolve_round(bot, state, p1, p2):
+    """Оба готовы — оба бьют друг друга."""
+    # сохраняем для показа
+    state["last_block"] = {uid: state["blocks"].get(uid) for uid in (p1["_uid"], p2["_uid"])}
+    state["last_hit_part"] = {uid: state["hits_choice"].get(uid) for uid in (p1["_uid"], p2["_uid"])}
+    # урон
+    results = {}
+    for attacker, defender in ((p1, p2), (p2, p1)):
+        a_id = attacker["_uid"]
+        d_id = defender["_uid"]
+        part = state["hits_choice"].get(a_id)
+        blocked = state["blocks"].get(d_id)
+        if part == blocked:
+            results[a_id] = (0, False, [], f"«{defender['name']}» заблокировал {part}! Урона нет.")
+        else:
+            dmg, crit, parts = roll_player_attack(attacker, target=defender, guaranteed_crit=attacker.get("next_crit", False))
+            attacker["next_crit"] = False
+            defender["hp"] -= dmg
+            if defender["hp"] < 0:
+                defender["hp"] = 0
+            res = format_breakdown(dmg, parts)
+            if crit:
+                res = "💥 КРИТ! " + res
+            results[a_id] = (dmg, crit, parts, res)
+    # проверка победы
+    loser = None
+    winner = None
+    if p1["hp"] <= 0:
+        loser = p1
+        winner = p2
+    elif p2["hp"] <= 0:
+        loser = p2
+        winner = p1
+
+    state["last_result"] = {uid: results[uid][3] for uid in results}
+
+    if winner and loser:
+        w_id = winner["_uid"]
+        l_id = loser["_uid"]
+        clear_pvp(w_id)
+        winner["pvp_wins"] = winner.get("pvp_wins", 0) + 1
+        loser["pvp_losses"] = loser.get("pvp_losses", 0) + 1
+        reward = int(loser["gold"] * 0.25)
+        loser["gold"] -= reward
+        winner["gold"] += reward
+        save_players()
+        for uid, p, opp in ((w_id, winner, loser), (l_id, loser, winner)):
+            try:
+                await bot.send_message(
+                    uid,
+                    f"🏆 Победа «{winner['name']}»! +{reward} золота.\n" if uid == w_id
+                    else f"💀 Поражение. Потеряно {reward} золота.",
+                )
+            except Exception:
+                pass
+        return
+
+    # следующий раунд
+    next_round(state, p1["_uid"], p2["_uid"])
+    state["last_actions"] = []
+    # обновляем active_pvp
+    for uid in (p1["_uid"], p2["_uid"]):
+        if uid in active_pvp:
+            active_pvp[uid]["last_block"] = state["last_block"]
+            active_pvp[uid]["last_hit_part"] = state["last_hit_part"]
+            active_pvp[uid]["last_result"] = state["last_result"]
+            active_pvp[uid]["round"] = state["round"]
+            active_pvp[uid]["ready"] = state["ready"]
+            active_pvp[uid]["blocks"] = state["blocks"]
+            active_pvp[uid]["hits_choice"] = state["hits_choice"]
+            active_pvp[uid]["turn_tokens"] = state["turn_tokens"]
+    # таймеры заново
+    for uid in (p1["_uid"], p2["_uid"]):
+        asyncio.create_task(round_timeout(bot, uid, state["turn_tokens"][uid]))
+    # сообщения обоим
+    for uid, p, opp in ((p1["_uid"], p1, p2), (p2["_uid"], p2, p1)):
+        text = pvp_round_text(p, opp, state)
+        kb = pvp_round_kb(p, state)
         try:
-            await callback.bot.send_message(opp_id, "🏳️ Соперник сбежал. Бой завершён.")
+            await bot.send_message(uid, text, reply_markup=kb)
         except Exception:
             pass
-
-    @dp.callback_query(F.data == "pvp_potion")
-    async def cb_pvp_potion(callback: CallbackQuery):
-        uid = callback.from_user.id
-        state = active_pvp.get(uid)
-        if state is None or state["turn"] != uid:
-            await callback.answer("Не твой ход", show_alert=True)
-            return
-        p = get_player(uid)
-        opp = get_player(state["opponent"])
-        if p is None or opp is None:
-            clear_pvp(uid)
-            return
-        limit = get_potion_limit(p, opp)
-        used = state.get("p1_potions", 0) if uid == state.get("_uid") else state.get("p2_potions", 0)
-        if used >= limit:
-            await callback.answer("Лимит зелий исчерпан", show_alert=True)
-            return
-        await callback.answer("Зелье выпито")
-        heal = roll_potion_heal()
-        p["hp"] = min(p["max_hp"], p["hp"] + heal)
-        if uid == state.get("_uid"):
-            state["p1_potions"] = used + 1
-        else:
-            state["p2_potions"] = used + 1
-        await callback.message.edit_text(f"Ты выпил зелье (+{heal} HP).", reply_markup=pvp_arena_kb(p))
-
-    @dp.callback_query(F.data == "pvp_spear")
-    async def cb_pvp_spear(callback: CallbackQuery):
-        uid = callback.from_user.id
-        state = active_pvp.get(uid)
-        if state is None or state["turn"] != uid:
-            await callback.answer("Не твой ход", show_alert=True)
-            return
-        p = get_player(uid)
-        opp = get_player(state["opponent"])
-        if p is None or opp is None:
-            clear_pvp(uid)
-            return
-        limit = get_spear_limit(p, opp)
-        used = state.get("p1_spears", 0) if uid == state.get("_uid") else state.get("p2_spears", 0)
-        if used >= limit:
-            await callback.answer("Лимит копий исчерпан", show_alert=True)
-            return
-        await callback.answer("Копьё активировано")
-        p["next_crit"] = True
-        if uid == state.get("_uid"):
-            state["p1_spears"] = used + 1
-        else:
-            state["p2_spears"] = used + 1
-        await callback.message.edit_text("Копьё активировано. Следующий удар — крит.", reply_markup=pvp_arena_kb(p))
-
-    @dp.callback_query(F.data == "pvp_back")
-    async def cb_pvp_back(callback: CallbackQuery):
-        uid = callback.from_user.id
-        if uid in active_challenges:
-            cancel_challenge(uid)
-        await callback.answer()
-        await callback.message.edit_text("Главное меню.", reply_markup=main_menu_kb(uid))
