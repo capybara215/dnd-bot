@@ -24,8 +24,9 @@ def location_actions_kb(p):
     if p["location"] == "Подземелье":
         rows.append([InlineKeyboardButton(text="⛏️ Добыча руды", callback_data="mining:menu")])
     if p["location"] == "Город":
-        rows.append([InlineKeyboardButton(text="🏘️ Город (торговец/кузнец)", callback_data="city:menu")])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="locations")])
+        rows.append([InlineKeyboardButton(text="🏘️ Город", callback_data="city:menu")])
+    rows.append([InlineKeyboardButton(text="⬅️ К локациям", callback_data="locations")])
+    rows.append([InlineKeyboardButton(text="🏠 В меню", callback_data="menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -66,4 +67,4 @@ def register(dp):
 
     @dp.callback_query(F.data == "locations:current")
     async def cb_current(callback: CallbackQuery):
-        await callback.answer("Ты уже здесь")
+        await callback.answer("Ты уже здесь", show_alert=True)
