@@ -6,7 +6,6 @@ from data import WEAPONS, LOCATIONS, DEV_USER_ID, get_player
 def main_menu_kb(user_id=None):
     rows = [
         [InlineKeyboardButton(text="⚔️ Арена", callback_data="arena"),
-         InlineKeyboardButton(text="🛒 Магазин", callback_data="shop")],
         [InlineKeyboardButton(text="🗺 Локации", callback_data="locations"),
          InlineKeyboardButton(text="📜 Квесты", callback_data="quests")],
         [InlineKeyboardButton(text="🎒 Инвентарь", callback_data="inventory"),
