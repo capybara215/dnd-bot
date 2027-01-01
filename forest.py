@@ -28,11 +28,6 @@ FACTS = [
     "Совы не могут вращать глазами.",
     "Слоны — единственные млекопитающие, которые не умеют прыгать.",
     "У жирафа столько же шейных позвонков, сколько у человека.",
-    "Колибри — единственные птицы, которые умеют летать назад.",
-    "У медуз нет мозга.",
-    "Арбуз на 92% состоит из воды.",
-    "Крысы смеются, когда их щекочут.",
-    "У тигров полосатая не только шерсть, но и кожа.",
 ]
 
 
@@ -88,6 +83,8 @@ async def gather_loop(bot, user_id, chat_id, msg_id):
             return
         reagent = random.choice(reagents)
         state["collected"][reagent] = state["collected"].get(reagent, 0) + 1
+        if random.random() < 0.25:
+            state["collected"]["Дерево"] = state["collected"].get("Дерево", 0) + 1
         state["fact"] = random.choice(FACTS)
         try:
             await bot.edit_message_text(
