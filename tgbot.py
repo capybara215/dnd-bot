@@ -27,6 +27,8 @@ import forest
 import book
 import cauldron
 import pvp
+import mining
+import city
 
 logging.basicConfig(level=logging.INFO)
 
