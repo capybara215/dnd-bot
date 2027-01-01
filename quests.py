@@ -35,7 +35,7 @@ def register(dp):
             next_time = p.get("dungeon_next_time", 0)
             if now >= next_time and not p.get("dungeon_ready"):
                 p["dungeon_ready"] = True
-                p["dungeon_next_time"] = now + random.randint(600, 900)
+                p["dungeon_next_time"] = now + random.randint(60, 90)
         save_players()
 
         q = p["quest"]
