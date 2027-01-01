@@ -23,4 +23,16 @@ ENEMIES = {
         "hp": 70, "max_hp": 70, "weapon": "Посох",
         "cost": 10, "death_time": 75,
     },
+    "Паук": {
+        "hp": 45, "max_hp": 45, "weapon": "Жвала",
+        "cost": 3, "death_time": 30,
+        "loot_chance": {"Паутина": 0.2},
+    },
+    "Мать пауков": {
+        "hp": 180, "max_hp": 180, "weapon": "Жвала",
+        "cost": 12, "death_time": 90,
+        "loot_chance": {"Паутина": 0.4},
+        "miniboss": True,
+        "spawn_children": 4,
+    },
 }
