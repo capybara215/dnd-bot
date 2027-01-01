@@ -189,6 +189,7 @@ def default_player(name: str):
         "quest": {
             "name": "Убить гоблина", "target": "Гоблин",
             "goal": 1, "progress": 0, "done": False,
+        "afk_rating": [0, 0],
         },
     }
 
@@ -255,6 +256,7 @@ def load_players():
             p.setdefault("pvp_losses", 0)
             p.setdefault("last_seen", 0)
             p.setdefault("awaiting_name", False)
+            p.setdefault("afk_rating", [0, 0])
             if "staff_gems" in p and p["staff_gems"]:
                 if not p.get("staff_gem"):
                     p["staff_gem"] = p["staff_gems"][0]
