@@ -22,7 +22,7 @@ GEM_ICONS = {
 
 def item_icon(item):
     w = WEAPONS.get(item, {})
-    if item == "Каменный посох":
+    if item == "Древний посох":
         return "🪄"
     if item in GEM_ICONS:
         return GEM_ICONS[item]
@@ -32,6 +32,10 @@ def item_icon(item):
         return "🔮"
     if w.get("type") == "reagent":
         return "🌿"
+    if w.get("type") == "resource":
+        return "🪵"
+    if w.get("type") == "tool":
+        return "⛏️"
     if w.get("type") == "book":
         return "📖"
     return "🗡"
@@ -60,8 +64,10 @@ def item_text(item, count, p):
     icon = item_icon(item)
     if w.get("type") == "book":
         return f"📖 {item}\n{w.get('desc', '')}"
-    if w.get("type") == "reagent":
-        return f"🌿 {item}\n{w.get('desc', '')}\nЦена продажи: {w.get('sell_price', 0)}g"
+    if w.get("type") in ("reagent", "resource"):
+        return f"{icon} {item}\n{w.get('desc', '')}\nЦена продажи: {w.get('sell_price', 0)}g"
+    if w.get("type") == "tool":
+        return f"⛏️ {item}\n{w.get('desc', '')}\nЦена продажи: {w.get('sell_price', 0)}g"
     lines = []
     if w.get("type") == "weapon" and not w.get("relic"):
         lines.append(f"🗡 {item}")
@@ -78,7 +84,7 @@ def item_text(item, count, p):
             lines.append(w["desc"])
         if "sell_price" in w:
             lines.append(f"Цена продажи: {w['sell_price']}g")
-        if item == "Каменный посох":
+        if item == "Древний посох":
             lines.append(f"Цикличный камень: {p.get('staff_cyclic') or 'пусто'}")
             lines.append(f"Драгоценный камень: {p.get('staff_gem') or 'пусто'}")
     else:
@@ -103,7 +109,7 @@ def item_kb(p, item):
             rows.append([InlineKeyboardButton(text="✅ Экипировано", callback_data="inv:equipped")])
         else:
             rows.append([InlineKeyboardButton(text="Экипировать", callback_data=f"inv:equip:{item}")])
-        if item == "Каменный посох":
+        if item == "Древний посох":
             rows.append([InlineKeyboardButton(text="🪄 Снарядить", callback_data="inv:staff")])
     elif w.get("type") == "relic":
         if item == "Амулет антизелени":
@@ -139,7 +145,7 @@ def staff_kb(p):
             w = WEAPONS.get(item, {})
             if w.get("subtype") == "gem":
                 rows.append([InlineKeyboardButton(text=f"Вставить {item}", callback_data=f"inv:staff:insert:gem:{item}")])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="inv:item:Каменный посох")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="inv:item:Древний посох")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -196,7 +202,7 @@ def register(dp):
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
             return
-        if "Каменный посох" not in p["inventory"]:
+        if "Древний посох" not in p["inventory"]:
             await callback.answer("Посох не в инвентаре", show_alert=True)
             return
         await callback.answer()
