@@ -9,8 +9,7 @@ def city_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🛒 Магазин", callback_data="shop")],
         [InlineKeyboardButton(text="🔨 Кузнец", callback_data="craft:menu")],
-        [InlineKeyboardButton(text="⬅️ К локациям", callback_data="locations")],
-        [InlineKeyboardButton(text="🏠 В меню", callback_data="menu")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")],
     ])
 
 
