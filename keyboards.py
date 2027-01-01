@@ -166,3 +166,7 @@ def pvp_potion_kb(p, state):
         rows.append([InlineKeyboardButton(text="Нет зелий", callback_data="pvp_round:back")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="pvp_round:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+def pvp_waiting_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Закрыть вызов", callback_data="pvp_close_challenge")],
+    ])
