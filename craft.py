@@ -1,10 +1,8 @@
-from collections import Counter
-
 from aiogram import F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 
 from data import WEAPONS, get_player, save_players
-from keyboards import craft_kb, craft_back_kb
+from keyboards import craft_menu_kb, craft_list_kb
 from utils import safe_edit
 
 
@@ -24,9 +22,15 @@ KIRKA_TIER = {
     "Вольфрамовая кирка": "Вольфрамовый",
 }
 
+CATEGORY_TITLES = {
+    "kirka": "⛏️ Кирки",
+    "mech": "🗡 Мечи",
+    "posoh": "🪄 Посохи",
+    "luk": "🏹 Луки",
+}
+
 
 def get_recipe(item):
-    """Возвращает (ore_name, price, ingredients_dict) или None."""
     if item in KIRKA_TIER:
         tier = KIRKA_TIER[item]
         ore, price = ORE_BY_TIER[tier]
@@ -110,7 +114,23 @@ def register(dp):
             await callback.answer("Кузнец доступен только в Городе", show_alert=True)
             return
         await callback.answer()
-        await safe_edit(callback.message, "🔨 Кузнец\n\nВыбери предмет для крафта:", craft_kb(p))
+        await safe_edit(callback.message, "🔨 Кузнец\n\nВыбери категорию:", craft_menu_kb())
+
+    @dp.callback_query(F.data.startswith("craft:cat:"))
+    async def cb_craft_cat(callback: CallbackQuery):
+        p = get_player(callback.from_user.id)
+        if p is None:
+            await callback.answer("Сначала /start", show_alert=True)
+            return
+        if p.get("location") != "Город":
+            await callback.answer("Кузнец доступен только в Городе", show_alert=True)
+            return
+        cat = callback.data.split(":", 2)[2]
+        if cat not in CATEGORY_TITLES:
+            await callback.answer("Нет такой категории", show_alert=True)
+            return
+        await callback.answer()
+        await safe_edit(callback.message, f"🔨 Кузнец — {CATEGORY_TITLES[cat]}", craft_list_kb(cat))
 
     @dp.callback_query(F.data.startswith("craft:view:"))
     async def cb_craft_view(callback: CallbackQuery):
