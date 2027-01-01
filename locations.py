@@ -2,7 +2,7 @@ from aiogram import F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 
 from data import LOCATIONS, get_player, save_players
-from keyboards import locations_kb, main_menu_kb
+from keyboards import locations_kb
 from utils import safe_edit
 
 
@@ -12,9 +12,21 @@ def locations_text(p):
     return (
         f"🗺 Текущая локация: {cur}\n"
         f"{loc['desc']}\n"
-        f"Враги здесь: {', '.join(loc['enemies'])}\n"
+        f"Враги здесь: {', '.join(loc['enemies']) if loc['enemies'] else 'нет'}\n"
         f"Твой уровень: {p['level']}"
     )
+
+
+def location_actions_kb(p):
+    rows = []
+    if p["location"] == "Лес":
+        rows.append([InlineKeyboardButton(text="🌿 Добыча реагентов", callback_data="forest:menu")])
+    if p["location"] == "Подземелье":
+        rows.append([InlineKeyboardButton(text="⛏️ Добыча руды", callback_data="mining:menu")])
+    if p["location"] == "Город":
+        rows.append([InlineKeyboardButton(text="🏘️ Город (торговец/кузнец)", callback_data="city:menu")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="locations")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def register(dp):
@@ -46,7 +58,7 @@ def register(dp):
         p["location"] = name
         save_players()
         await callback.answer(f"Перемещение: {name}")
-        await safe_edit(callback.message, locations_text(p), locations_kb(p))
+        await safe_edit(callback.message, locations_text(p), location_actions_kb(p))
 
     @dp.callback_query(F.data == "locations:locked")
     async def cb_locked(callback: CallbackQuery):
