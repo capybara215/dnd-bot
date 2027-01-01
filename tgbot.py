@@ -42,19 +42,17 @@ locations.register(dp)
 inventory.register(dp)
 dungeon.register(dp)
 admin.register(dp)
-admin_panel.register(dp)
 forest.register(dp)
 book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
 
-# временный «ожидающий» игрок, если аккаунта ещё нет (до ввода ника)
 awaiting_new = set()
 
 
 def name_taken(name: str) -> bool:
     for pl in players.values():
-        if pl.get("name", "").lower() == name.lower():
+        if isinstance(pl, dict) and pl.get("name", "").lower() == name.lower():
             return True
     return False
 
@@ -64,18 +62,6 @@ def is_awaiting_name(user_id: int) -> bool:
     if p is not None:
         return bool(p.get("awaiting_name"))
     return user_id in awaiting_new
-
-
-def set_awaiting_name(user_id: int, value: bool):
-    p = get_player(user_id)
-    if p is not None:
-        p["awaiting_name"] = value
-        save_players()
-    else:
-        if value:
-            awaiting_new.add(user_id)
-        else:
-            awaiting_new.discard(user_id)
 
 
 @dp.message(Command("start"))
@@ -143,6 +129,10 @@ async def handle_name(message: Message):
         reply_markup=main_menu_kb(uid),
     )
     track_msg(p, msg)
+
+
+# Регистрируем админ-панель ПОСЛЕ handle_name, чтобы handle_name был раньше в цепочке
+admin_panel.register(dp)
 
 
 @dp.callback_query(F.data == "menu")
