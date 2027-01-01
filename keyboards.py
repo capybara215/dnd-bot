@@ -5,7 +5,7 @@ from data import WEAPONS, LOCATIONS, DEV_USER_ID, get_player
 
 def main_menu_kb(user_id=None):
     rows = [
-        [InlineKeyboardButton(text="⚔️ Арена", callback_data="arena"),
+        [InlineKeyboardButton(text="⚔️ Арена", callback_data="arena")],
         [InlineKeyboardButton(text="🗺 Локации", callback_data="locations"),
          InlineKeyboardButton(text="📜 Квесты", callback_data="quests")],
         [InlineKeyboardButton(text="🎒 Инвентарь", callback_data="inventory"),
@@ -15,6 +15,10 @@ def main_menu_kb(user_id=None):
     p = get_player(user_id) if user_id is not None else None
     if p and p.get("location") == "Лес":
         rows.insert(1, [InlineKeyboardButton(text="🌿 Добыча реагентов", callback_data="forest:menu")])
+    if p and p.get("location") == "Подземелье":
+        rows.insert(1, [InlineKeyboardButton(text="⛏️ Добыча руды", callback_data="mining:menu")])
+    if p and p.get("location") == "Город":
+        rows.insert(1, [InlineKeyboardButton(text="🏘️ Город", callback_data="city:menu")])
     if user_id == DEV_USER_ID:
         rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
         rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="adm_panel")])
@@ -53,7 +57,7 @@ def shop_kb(p):
             label = f"{name} — {data['price']}g"
             cb = f"shop:buy:{name}"
         rows.append([InlineKeyboardButton(text=label, callback_data=cb)])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="city:menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -97,6 +101,12 @@ def pvp_menu_kb():
     ])
 
 
+def pvp_waiting_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Закрыть вызов", callback_data="pvp_close_challenge")],
+    ])
+
+
 def pvp_find_kb():
     import pvp
     rows = []
@@ -114,7 +124,6 @@ def pvp_find_kb():
 
 
 def pvp_round_kb(p, state):
-    """Клавиатура раунда: блок, удар, зелья, копьё, готово, сбежать."""
     uid = p["_uid"]
     my_block = state.get("blocks", {}).get(uid)
     my_hit = state.get("hits_choice", {}).get(uid)
@@ -149,24 +158,38 @@ def pvp_round_kb(p, state):
 
 
 def pvp_potion_kb(p, state):
-    """Выбор зелья для использования."""
-    rows = []
-    for item, cnt in p["inventory"].count if False else []:
-        pass
-    # показываем доступные зелья из инвентаря
     from collections import Counter
     counts = Counter(p["inventory"])
+    rows = []
     for item, count in counts.items():
         w = WEAPONS.get(item, {})
-        if w.get("type") == "consumable" and w.get("effect") == "buff" or w.get("effect") == "heal":
-            if item in ("Зелье регенерации", "Эликсир ярости", "Эликсир каменной кожи", "Эликсир регенерации"):
-                rows.append([InlineKeyboardButton(text=f"🧪 {item} x{count}", callback_data=f"pvp_round:potion:{item}")])
+        if w.get("type") == "consumable" and (
+            w.get("effect") == "heal" or w.get("effect") == "buff"
+        ):
+            rows.append([InlineKeyboardButton(
+                text=f"🧪 {item} x{count}",
+                callback_data=f"pvp_round:potion:{item}",
+            )])
     if not rows:
         rows.append([InlineKeyboardButton(text="Нет зелий", callback_data="pvp_round:back")])
     rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="pvp_round:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
-def pvp_waiting_kb():
+
+def craft_kb(p):
+    rows = []
+    for name, data in WEAPONS.items():
+        if name in (
+            "Каменная кирка", "Медная кирка", "Железная кирка", "Золотая кирка", "Вольфрамовая кирка",
+        ):
+            rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
+        elif name.endswith(("меч", "посох", "лук")) and "price" not in data:
+            rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="city:menu")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def craft_back_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="❌ Закрыть вызов", callback_data="pvp_close_challenge")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="craft:menu")],
     ])
