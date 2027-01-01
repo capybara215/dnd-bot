@@ -179,16 +179,31 @@ def pvp_potion_kb(p, state):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def craft_kb(p):
+def craft_menu_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⛏️ Кирки", callback_data="craft:cat:kirka"),
+         InlineKeyboardButton(text="🗡 Мечи", callback_data="craft:cat:mech")],
+        [InlineKeyboardButton(text="🪄 Посохи", callback_data="craft:cat:posoh"),
+         InlineKeyboardButton(text="🏹 Луки", callback_data="craft:cat:luk")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")],
+    ])
+
+
+def craft_list_kb(category):
     rows = []
-    for name, data in WEAPONS.items():
-        if name in (
-            "Каменная кирка", "Медная кирка", "Железная кирка", "Золотая кирка", "Вольфрамовая кирка",
-        ):
-            rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
-        elif name.endswith(("меч", "посох", "лук")) and "price" not in data:
-            rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
+    if category == "kirka":
+        items = ["Каменная кирка", "Медная кирка", "Железная кирка", "Золотая кирка", "Вольфрамовая кирка"]
+    elif category == "mech":
+        items = ["Каменный меч", "Медный меч", "Железный меч", "Золотой меч", "Вольфрамовый меч"]
+    elif category == "posoh":
+        items = ["Каменный посох", "Медный посох", "Железный посох", "Золотой посох", "Вольфрамовый посох"]
+    elif category == "luk":
+        items = ["Каменный лук", "Медный лук", "Железный лук", "Золотой лук", "Вольфрамовый лук"]
+    else:
+        items = []
+    for name in items:
+        rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="craft:menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
