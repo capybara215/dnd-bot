@@ -114,26 +114,55 @@ def pvp_find_kb():
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def pvp_arena_kb(p):
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🛡️ Блок", callback_data="pvp_block_menu")],
-        [InlineKeyboardButton(text="🧪 Зелье", callback_data="pvp_potion")],
-        [InlineKeyboardButton(text="🗡 Копьё", callback_data="pvp_spear")],
-        [InlineKeyboardButton(text="🏃 Сбежать", callback_data="pvp_flee")],
-    ])
+def pvp_round_kb(p, state):
+    """Клавиатура раунда: блок, удар, зелья, копьё, готово, сбежать."""
+    uid = p["_uid"]
+    my_block = state.get("blocks", {}).get(uid)
+    my_hit = state.get("hits_choice", {}).get(uid)
+    ready = state.get("ready", {}).get(uid, False)
+
+    def mark(part, chosen, base_icon):
+        if chosen == part:
+            return f"{base_icon} {part} ✅"
+        return f"{base_icon} {part}"
+
+    rows = [
+        [
+            InlineKeyboardButton(text=mark("голова", my_block, "🛡️"), callback_data="pvp_round:block:голова"),
+            InlineKeyboardButton(text=mark("голова", my_hit, "⚔️"), callback_data="pvp_round:hit:голова"),
+        ],
+        [
+            InlineKeyboardButton(text=mark("торс", my_block, "🛡️"), callback_data="pvp_round:block:торс"),
+            InlineKeyboardButton(text=mark("торс", my_hit, "⚔️"), callback_data="pvp_round:hit:торс"),
+        ],
+        [
+            InlineKeyboardButton(text=mark("ноги", my_block, "🛡️"), callback_data="pvp_round:block:ноги"),
+            InlineKeyboardButton(text=mark("ноги", my_hit, "⚔️"), callback_data="pvp_round:hit:ноги"),
+        ],
+        [InlineKeyboardButton(text="🗡 Копьё", callback_data="pvp_round:spear")],
+        [InlineKeyboardButton(text="🧪 Зелья", callback_data="pvp_round:potion_menu")],
+        [
+            InlineKeyboardButton(text="❎ Готово" if not ready else "✅ Готово", callback_data="pvp_round:ready"),
+            InlineKeyboardButton(text="🏃 Сбежать", callback_data="pvp_round:flee"),
+        ],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def pvp_block_kb():
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🛡️ Голова", callback_data="pvp_block:голова")],
-        [InlineKeyboardButton(text="🛡️ Торс", callback_data="pvp_block:торс")],
-        [InlineKeyboardButton(text="🛡️ Ноги", callback_data="pvp_block:ноги")],
-    ])
-
-
-def pvp_hit_kb():
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⚔️ Голова", callback_data="pvp_hit:голова")],
-        [InlineKeyboardButton(text="⚔️ Торс", callback_data="pvp_hit:торс")],
-        [InlineKeyboardButton(text="⚔️ Ноги", callback_data="pvp_hit:ноги")],
-    ])
+def pvp_potion_kb(p, state):
+    """Выбор зелья для использования."""
+    rows = []
+    for item, cnt in p["inventory"].count if False else []:
+        pass
+    # показываем доступные зелья из инвентаря
+    from collections import Counter
+    counts = Counter(p["inventory"])
+    for item, count in counts.items():
+        w = WEAPONS.get(item, {})
+        if w.get("type") == "consumable" and w.get("effect") == "buff" or w.get("effect") == "heal":
+            if item in ("Зелье регенерации", "Эликсир ярости", "Эликсир каменной кожи", "Эликсир регенерации"):
+                rows.append([InlineKeyboardButton(text=f"🧪 {item} x{count}", callback_data=f"pvp_round:potion:{item}")])
+    if not rows:
+        rows.append([InlineKeyboardButton(text="Нет зелий", callback_data="pvp_round:back")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="pvp_round:back")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
