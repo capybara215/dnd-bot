@@ -18,7 +18,10 @@ def main_menu_kb(user_id=None):
     if p and p.get("location") == "Подземелье":
         rows.insert(1, [InlineKeyboardButton(text="⛏️ Добыча руды", callback_data="mining:menu")])
     if p and p.get("location") == "Город":
-        rows.insert(1, [InlineKeyboardButton(text="🏘️ Город", callback_data="city:menu")])
+        rows.insert(1, [
+            InlineKeyboardButton(text="🛒 Магазин", callback_data="shop"),
+            InlineKeyboardButton(text="🔨 Кузнец", callback_data="craft:menu"),
+        ])
     if user_id == DEV_USER_ID:
         rows.append([InlineKeyboardButton(text="🎁 Выдать предмет", callback_data="admin_give")])
         rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="adm_panel")])
@@ -57,7 +60,7 @@ def shop_kb(p):
             label = f"{name} — {data['price']}g"
             cb = f"shop:buy:{name}"
         rows.append([InlineKeyboardButton(text=label, callback_data=cb)])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="city:menu")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -185,7 +188,7 @@ def craft_kb(p):
             rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
         elif name.endswith(("меч", "посох", "лук")) and "price" not in data:
             rows.append([InlineKeyboardButton(text=name, callback_data=f"craft:view:{name}")])
-    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="city:menu")])
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
