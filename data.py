@@ -228,8 +228,14 @@ def load_players():
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             loaded = json.load(f)
         players.clear()
-        players.update({int(k): v for k, v in loaded.items()})
+        for k, v in loaded.items():
+            if k == "_pending":
+                players["_pending"] = v
+            else:
+                players[int(k)] = v
         for uid, p in players.items():
+            if not isinstance(p, dict):
+                continue
             p.setdefault("name", f"Игрок{uid}")
             p.setdefault("location", "Подземелье")
             p.setdefault("dead_until", 0)
