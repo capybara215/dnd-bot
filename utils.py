@@ -41,15 +41,9 @@ def active_buff(p, buff_type):
 
 
 def roll_player_attack(p, target=None, guaranteed_crit=False):
-    """
-    Возвращает (итоговый урон, был ли крит, список слагаемых).
-    Список слагаемых — строки вида "💎⚪ гранат +5".
-    """
     weapon = p.get("weapon")
     is_crit = False
     parts = []
-
-    # база
     base_dmg = p["attack"]
 
     if weapon == "Каменный посох":
@@ -58,8 +52,9 @@ def roll_player_attack(p, target=None, guaranteed_crit=False):
             is_crit = guaranteed_crit or (random.random() < 0.2)
             if is_crit:
                 cyc *= 2
-                parts.append(f"💥 крит ×2")
-            parts.append(f"💎 {p['staff_cyclic']} +{cyc}")
+                parts.append("💥 крит ×2")
+            stone_icon = "💎🌙" if p["staff_cyclic"] == "Лунный камень" else "💎☀️"
+            parts.append(f"{stone_icon} {p['staff_cyclic']} +{cyc}")
             dmg = base_dmg + cyc
         else:
             dmg = base_dmg
@@ -68,7 +63,7 @@ def roll_player_attack(p, target=None, guaranteed_crit=False):
         is_crit = guaranteed_crit or (random.random() < w["crit_chance"])
         if is_crit:
             wdmg = random.randint(w["crit_min"], w["crit_max"])
-            parts.append(f"💥 крит ×2")
+            parts.append("💥 крит ×2")
         else:
             wdmg = random.randint(w["dmg_min"], w["dmg_max"])
         parts.append(f"🗡 {weapon} +{wdmg}")
