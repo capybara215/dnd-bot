@@ -180,7 +180,13 @@ def generate_dungeon(user_id, level, location):
     if relic_room:
         for (dx, dy), nb in rooms[relic_room]["neighbors"].items():
             adjacent_to_relic.add(nb)
-
+if relic_room and size == 5:
+    opposite = (size - 1 - relic_room[0], size - 1 - relic_room[1])
+    if opposite in rooms and opposite != start and not rooms[opposite]["enemies"]:
+        e = deepcopy(ENEMIES["Мать пауков"])
+        e["name"] = "Мать пауков"
+        rooms[opposite]["enemies"].append(e)
+        rooms[opposite]["cleared"] = False
     enemy_rooms = [pos for pos in rooms if pos != start and pos != relic_room]
     random.shuffle(enemy_rooms)
     for pos in enemy_rooms:
