@@ -29,6 +29,7 @@ import cauldron
 import pvp
 import mining
 import city
+import craft
 
 logging.basicConfig(level=logging.INFO)
 
@@ -48,6 +49,7 @@ forest.register(dp)
 book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
+craft.register(dp)
 
 awaiting_new = set()
 
