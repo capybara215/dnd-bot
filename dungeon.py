@@ -152,7 +152,7 @@ def generate_dungeon(user_id, level, location):
 
     relic_room = None
     edge_rooms = [pos for pos in rooms if pos != start and is_edge(pos, size)]
-    if edge_rooms and random.random() < 0.10:
+    if edge_rooms and random.random() < 0.25:
         relic_room = random.choice(edge_rooms)
 
     for pos, room in rooms.items():
@@ -161,11 +161,9 @@ def generate_dungeon(user_id, level, location):
         if pos == relic_room:
             room["relic"] = True
             r = random.random()
-            if r < 0.5:
-                room["loot"] = "Мешок с золотом"
-            elif r < 0.6:
+            if r < 0.2:
                 room["loot"] = random.choice(["Лунный камень", "Солнечный камень"])
-            elif r < 0.75:
+            elif r < 0.5:
                 room["loot"] = random.choice(["Изумруд", "Рубин", "Топаз", "Аметист", "Янтарь", "Сапфир", "Гранат"])
             else:
                 room["loot"] = random.choice(["Древний посох", "Амулет антизелени"])
@@ -642,10 +640,7 @@ def register(dp):
             return
         loot_name = room["loot"]
         await callback.answer(f"Подобрано: {loot_name}")
-        if loot_name == "Мешок с золотом":
-            p["gold"] += 150
-        else:
-            p["inventory"].append(loot_name)
+        p["inventory"].append(loot_name)
         room["loot"] = None
         save_players()
         await send_dungeon(callback, callback.from_user.id)
