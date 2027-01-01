@@ -256,20 +256,13 @@ def load_players():
 
 
 def save_players():
-    tmp = DATA_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(players, f, ensure_ascii=False, indent=2)
-
-    delay = 0.05
-    for attempt in range(5):
-        try:
-            os.replace(tmp, DATA_FILE)
-            return
-        except PermissionError:
-            if attempt == 4:
-                raise
-            time.sleep(delay)
-            delay *= 2
+    try:
+        tmp = DATA_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(players, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, DATA_FILE)
+    except Exception as e:
+        print("save_players error:", e)
 
 
 def track_msg(p, msg):
