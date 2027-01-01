@@ -46,7 +46,7 @@ def roll_player_attack(p, target=None, guaranteed_crit=False):
     parts = []
     base_dmg = p["attack"]
 
-    if weapon == "Каменный посох":
+    if weapon == "Древний посох":
         if p.get("staff_cyclic"):
             cyc = roll_cyclic_damage(p["staff_cyclic"])
             is_crit = guaranteed_crit or (random.random() < 0.2)
@@ -71,7 +71,7 @@ def roll_player_attack(p, target=None, guaranteed_crit=False):
     else:
         dmg = base_dmg
 
-    if weapon == "Каменный посох":
+    if weapon == "Древний посох":
         gem = p.get("staff_gem")
         if gem == "Гранат":
             g = random.randint(5, 10)
