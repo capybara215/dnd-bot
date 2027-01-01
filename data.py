@@ -5,6 +5,7 @@ import time
 from enemies_catalog import ENEMIES
 
 WEAPONS = {
+    # --- БАЗОВОЕ ОРУЖИЕ (магазин) ---
     "Меч": {
         "type": "weapon", "dmg_min": 5, "dmg_max": 20,
         "crit_min": 10, "crit_max": 40, "crit_chance": 0.2, "price": 30,
@@ -22,6 +23,7 @@ WEAPONS = {
         "crit_min": 14, "crit_max": 40, "crit_chance": 0.2, "price": 60,
         "special": "crossbow",
     },
+    # --- РАСХОДНИКИ ---
     "Копьё": {
         "type": "consumable", "price": 25,
         "effect": "crit_weapon",
@@ -45,6 +47,7 @@ WEAPONS = {
         "effect": "buff", "buff_type": "regen", "buff_turns": 3,
         "desc": "+10 HP в начале каждого хода (3 хода).",
     },
+    # --- ВРАЖЕСКОЕ ОРУЖИЕ (без цены) ---
     "Ржавый кинжал": {
         "type": "weapon", "dmg_min": 4, "dmg_max": 12,
         "crit_min": 8, "crit_max": 20, "crit_chance": 0.15,
@@ -73,7 +76,8 @@ WEAPONS = {
         "type": "weapon", "dmg_min": 4, "dmg_max": 10,
         "crit_min": 8, "crit_max": 18, "crit_chance": 0.15,
     },
-    "Каменный посох": {
+    # --- РЕЛИКВИИ ---
+    "Древний посох": {
         "type": "weapon", "relic": True, "sell_price": 1500,
         "dmg_min": 0, "dmg_max": 0, "crit_min": 0, "crit_max": 0, "crit_chance": 0.2,
         "desc": "Бесполезен без циклического камня. Вмещает 1 цикличный и 1 драгоценный камень.",
@@ -118,14 +122,17 @@ WEAPONS = {
         "type": "relic", "subtype": "gem", "effect": "garnet", "sell_price": 750,
         "desc": "+5–10 урона.",
     },
+    # --- КНИГА ---
     "Книга рецептов": {
         "type": "book", "price": 150, "sell_price": 0,
         "desc": "Сборник рецептов зелий. Открывается из инвентаря.",
     },
+    # --- РЕАГЕНТЫ ---
     "Трава": {"type": "reagent", "sell_price": 5, "desc": "Сочная лесная трава."},
     "Гриб": {"type": "reagent", "sell_price": 5, "desc": "Лесной гриб."},
     "Фрукт": {"type": "reagent", "sell_price": 5, "desc": "Дикий лесной фрукт."},
     "Мох": {"type": "reagent", "sell_price": 5, "desc": "Пучок мха."},
+    # --- РЕСУРСЫ ---
     "Дерево": {"type": "resource", "sell_price": 5, "desc": "Крепкое дерево."},
     "Камень": {"type": "resource", "sell_price": 10, "desc": "Обычный камень."},
     "Медь": {"type": "resource", "sell_price": 15, "desc": "Медная руда."},
@@ -133,11 +140,73 @@ WEAPONS = {
     "Золото": {"type": "resource", "sell_price": 40, "desc": "Золотая руда."},
     "Вольфрам": {"type": "resource", "sell_price": 60, "desc": "Вольфрамовая руда."},
     "Паутина": {"type": "resource", "sell_price": 10, "desc": "Крепкая паутина."},
+    # --- ИНСТРУМЕНТЫ (кирки) ---
     "Каменная кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает камень и медь."},
-    "Медная кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает медь, камень, железо."},
-    "Железная кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает железо, камень, медь, золото."},
-    "Золотая кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает золото, камень, медь, железо, вольфрам."},
-    "Вольфрамовая кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает вольфрам, камень, медь, железо, золото."},
+    "Медная кирка": {"type": "tool", "sell_price": 200, "desc": "Добывает медь, камень, железо."},
+    "Железная кирка": {"type": "tool", "sell_price": 300, "desc": "Добывает железо, камень, медь, золото."},
+    "Золотая кирка": {"type": "tool", "sell_price": 400, "desc": "Добывает золото, камень, медь, железо, вольфрам."},
+    "Вольфрамовая кирка": {"type": "tool", "sell_price": 500, "desc": "Добывает вольфрам, камень, медь, железо, золото."},
+    # --- КРАФТОВОЕ ОРУЖИЕ ---
+    "Каменный меч": {
+        "type": "weapon", "dmg_min": 6, "dmg_max": 22,
+        "crit_min": 10, "crit_max": 42, "crit_chance": 0.2, "sell_price": 100,
+    },
+    "Медный меч": {
+        "type": "weapon", "dmg_min": 7, "dmg_max": 24,
+        "crit_min": 12, "crit_max": 45, "crit_chance": 0.2, "sell_price": 200,
+    },
+    "Железный меч": {
+        "type": "weapon", "dmg_min": 8, "dmg_max": 26,
+        "crit_min": 14, "crit_max": 48, "crit_chance": 0.2, "sell_price": 300,
+    },
+    "Золотой меч": {
+        "type": "weapon", "dmg_min": 9, "dmg_max": 28,
+        "crit_min": 16, "crit_max": 50, "crit_chance": 0.2, "sell_price": 400,
+    },
+    "Вольфрамовый меч": {
+        "type": "weapon", "dmg_min": 10, "dmg_max": 30,
+        "crit_min": 18, "crit_max": 55, "crit_chance": 0.2, "sell_price": 500,
+    },
+    "Каменный посох": {
+        "type": "weapon", "dmg_min": 7, "dmg_max": 20,
+        "crit_min": 18, "crit_max": 42, "crit_chance": 0.2, "sell_price": 100,
+    },
+    "Медный посох": {
+        "type": "weapon", "dmg_min": 8, "dmg_max": 22,
+        "crit_min": 20, "crit_max": 45, "crit_chance": 0.2, "sell_price": 200,
+    },
+    "Железный посох": {
+        "type": "weapon", "dmg_min": 9, "dmg_max": 24,
+        "crit_min": 22, "crit_max": 48, "crit_chance": 0.2, "sell_price": 300,
+    },
+    "Золотой посох": {
+        "type": "weapon", "dmg_min": 10, "dmg_max": 26,
+        "crit_min": 24, "crit_max": 50, "crit_chance": 0.2, "sell_price": 400,
+    },
+    "Вольфрамовый посох": {
+        "type": "weapon", "dmg_min": 11, "dmg_max": 28,
+        "crit_min": 26, "crit_max": 55, "crit_chance": 0.2, "sell_price": 500,
+    },
+    "Каменный лук": {
+        "type": "weapon", "dmg_min": 6, "dmg_max": 18,
+        "crit_min": 12, "crit_max": 35, "crit_chance": 0.15, "sell_price": 100,
+    },
+    "Медный лук": {
+        "type": "weapon", "dmg_min": 7, "dmg_max": 20,
+        "crit_min": 14, "crit_max": 38, "crit_chance": 0.15, "sell_price": 200,
+    },
+    "Железный лук": {
+        "type": "weapon", "dmg_min": 8, "dmg_max": 22,
+        "crit_min": 16, "crit_max": 40, "crit_chance": 0.15, "sell_price": 300,
+    },
+    "Золотой лук": {
+        "type": "weapon", "dmg_min": 9, "dmg_max": 24,
+        "crit_min": 18, "crit_max": 42, "crit_chance": 0.15, "sell_price": 400,
+    },
+    "Вольфрамовый лук": {
+        "type": "weapon", "dmg_min": 10, "dmg_max": 26,
+        "crit_min": 20, "crit_max": 45, "crit_chance": 0.15, "sell_price": 500,
+    },
 }
 
 RECIPES = {
