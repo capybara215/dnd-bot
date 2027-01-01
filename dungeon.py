@@ -168,7 +168,7 @@ def generate_dungeon(user_id, level, location):
             elif r < 0.75:
                 room["loot"] = random.choice(["Изумруд", "Рубин", "Топаз", "Аметист", "Янтарь", "Сапфир", "Гранат"])
             else:
-                room["loot"] = random.choice(["Каменный посох", "Амулет антизелени"])
+                room["loot"] = random.choice(["Древний посох", "Амулет антизелени"])
             continue
         rtype = roll_room_type()
         if rtype in ("enemy", "enemy_loot"):
@@ -218,7 +218,6 @@ def generate_dungeon(user_id, level, location):
         if room["enemies"]:
             room["cleared"] = False
 
-    # Мать пауков в 5x5 схроне в комнате напротив реликвии
     if relic_room and size == 5:
         opposite = (size - 1 - relic_room[0], size - 1 - relic_room[1])
         if opposite in rooms and opposite != start:
@@ -472,7 +471,7 @@ async def send_dungeon(callback, user_id):
 
 
 def enemy_counterattack(p, enemy):
-    if p.get("weapon") == "Каменный посох" and p.get("staff_gem") == "Аметист" and random.random() < 0.1:
+    if p.get("weapon") == "Древний посох" and p.get("staff_gem") == "Аметист" and random.random() < 0.1:
         return "Аметист заблокировал удар!", False
     e_dmg, e_crit = roll_enemy_attack(enemy)
     p["hp"] -= e_dmg
@@ -530,7 +529,6 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
         p["gold"] += gold
         p["xp"] += xp
 
-        # дроп паутины
         drop = ENEMIES.get(enemy["name"], {}).get("loot_chance")
         if drop:
             for item, chance in drop.items():
@@ -550,7 +548,6 @@ def dungeon_attack(p, d, guaranteed_crit=False, skip_next=False):
                 if target["hp"] < 0:
                     target["hp"] = 0
 
-        # мать пауков распадается на пауков
         if enemy["name"] == "Мать пауков":
             for _ in range(random.randint(3, 4)):
                 e2 = deepcopy(ENEMIES["Паук"])
