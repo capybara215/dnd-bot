@@ -9,8 +9,14 @@ from data import (
     get_player, save_players, players, is_dead, dead_remaining,
     mark_dead, WEAPONS, track_msg, clear_bot_msgs,
 )
-from keyboards import main_menu_kb, pvp_menu_kb, pvp_find_kb, pvp_arena_kb, pvp_block_kb, pvp_hit_kb
-from utils import roll_player_attack, roll_enemy_attack, roll_potion_heal, format_breakdown, active_buff, tick_buffs_after_enemy
+from keyboards import (
+    main_menu_kb, pvp_menu_kb, pvp_find_kb, pvp_arena_kb,
+    pvp_block_kb, pvp_hit_kb,
+)
+from utils import (
+    roll_player_attack, roll_enemy_attack, roll_potion_heal,
+    format_breakdown, active_buff, tick_buffs_after_enemy,
+)
 
 active_challenges = {}
 active_pvp = {}
@@ -71,6 +77,8 @@ async def notify_active_players(bot, creator_id, creator_name):
     now = time.time()
     notified = 0
     for uid, pl in players.items():
+        if not isinstance(pl, dict):
+            continue
         if uid == creator_id:
             continue
         if uid in active_pvp or uid in active_challenges:
@@ -104,6 +112,7 @@ async def start_duel(bot, p1_id, p2_id):
         "p2_spears": 0,
         "hits": "",
         "last_action": "",
+        "turn_token": time.time(),
     }
     active_pvp[p1_id] = {"opponent": p2_id, **state}
     active_pvp[p2_id] = {"opponent": p1_id, **state}
@@ -245,6 +254,8 @@ def register(dp):
     async def cb_pvp_gladiators(callback: CallbackQuery):
         rows = []
         for uid, pl in players.items():
+            if not isinstance(pl, dict):
+                continue
             if pl.get("pvp_wins", 0) + pl.get("pvp_losses", 0) > 0:
                 rows.append((pl.get("pvp_wins", 0), pl.get("pvp_losses", 0), pl["name"]))
         rows.sort(key=lambda x: (x[0], x[0] / max(1, x[1])), reverse=True)
@@ -256,6 +267,19 @@ def register(dp):
             lines.append("Пока нет гладиаторов.")
         await callback.answer()
         await callback.message.edit_text("\n".join(lines), reply_markup=pvp_menu_kb())
+
+    @dp.callback_query(F.data == "pvp_block_menu")
+    async def cb_pvp_block_menu(callback: CallbackQuery):
+        uid = callback.from_user.id
+        state = active_pvp.get(uid)
+        if state is None:
+            await callback.answer("Не в бою", show_alert=True)
+            return
+        if state["turn"] != uid:
+            await callback.answer("Не твой ход", show_alert=True)
+            return
+        await callback.answer()
+        await callback.message.edit_text("Выбери часть тела для блока:", reply_markup=pvp_block_kb())
 
     @dp.callback_query(F.data.startswith("pvp_block:"))
     async def cb_pvp_block(callback: CallbackQuery):
@@ -277,6 +301,7 @@ def register(dp):
         if state is None or state["turn"] != uid:
             await callback.answer("Не твой ход", show_alert=True)
             return
+        await callback.answer()
         opp_id = state["opponent"]
         p = get_player(uid)
         opp = get_player(opp_id)
@@ -307,7 +332,6 @@ def register(dp):
             opp["gold"] -= reward
             p["gold"] += reward
             save_players()
-            await callback.answer()
             await callback.message.edit_text(
                 f"🏆 Ты победил «{opp['name']}»!\nНаграда: +{reward} золота.\n\n{result_text}",
                 reply_markup=pvp_menu_kb(),
@@ -318,7 +342,6 @@ def register(dp):
                 pass
             return
         next_turn(state, uid)
-        await callback.answer()
         text = pvp_text(p, opp, state)
         kb = pvp_arena_kb(p)
         await send_duel_messages(callback.bot, {"_uid": uid, "opponent": opp_id}, text, kb)
@@ -330,6 +353,7 @@ def register(dp):
         if state is None:
             await callback.answer("Не в бою", show_alert=True)
             return
+        await callback.answer("Ты сбежал")
         opp_id = state["opponent"]
         clear_pvp(uid)
         p = get_player(uid)
@@ -337,7 +361,6 @@ def register(dp):
             penalty = int(p["gold"] * 0.25)
             p["gold"] -= penalty
             save_players()
-        await callback.answer("Ты сбежал")
         await callback.message.edit_text("Ты сбежал. Бой завершён.", reply_markup=pvp_menu_kb())
         try:
             await callback.bot.send_message(opp_id, "🏳️ Соперник сбежал. Бой завершён.")
@@ -361,13 +384,13 @@ def register(dp):
         if used >= limit:
             await callback.answer("Лимит зелий исчерпан", show_alert=True)
             return
+        await callback.answer("Зелье выпито")
         heal = roll_potion_heal()
         p["hp"] = min(p["max_hp"], p["hp"] + heal)
         if uid == state.get("_uid"):
             state["p1_potions"] = used + 1
         else:
             state["p2_potions"] = used + 1
-        await callback.answer(f"+{heal} HP")
         await callback.message.edit_text(f"Ты выпил зелье (+{heal} HP).", reply_markup=pvp_arena_kb(p))
 
     @dp.callback_query(F.data == "pvp_spear")
@@ -387,12 +410,12 @@ def register(dp):
         if used >= limit:
             await callback.answer("Лимит копий исчерпан", show_alert=True)
             return
+        await callback.answer("Копьё активировано")
         p["next_crit"] = True
         if uid == state.get("_uid"):
             state["p1_spears"] = used + 1
         else:
             state["p2_spears"] = used + 1
-        await callback.answer("Копьё активировано")
         await callback.message.edit_text("Копьё активировано. Следующий удар — крит.", reply_markup=pvp_arena_kb(p))
 
     @dp.callback_query(F.data == "pvp_back")
