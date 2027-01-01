@@ -69,6 +69,10 @@ WEAPONS = {
         "type": "weapon", "dmg_min": 5, "dmg_max": 12,
         "crit_min": 10, "crit_max": 22, "crit_chance": 0.1,
     },
+    "Жвала": {
+        "type": "weapon", "dmg_min": 4, "dmg_max": 10,
+        "crit_min": 8, "crit_max": 18, "crit_chance": 0.15,
+    },
     "Каменный посох": {
         "type": "weapon", "relic": True, "sell_price": 1500,
         "dmg_min": 0, "dmg_max": 0, "crit_min": 0, "crit_max": 0, "crit_chance": 0.2,
@@ -122,6 +126,18 @@ WEAPONS = {
     "Гриб": {"type": "reagent", "sell_price": 5, "desc": "Лесной гриб."},
     "Фрукт": {"type": "reagent", "sell_price": 5, "desc": "Дикий лесной фрукт."},
     "Мох": {"type": "reagent", "sell_price": 5, "desc": "Пучок мха."},
+    "Дерево": {"type": "resource", "sell_price": 5, "desc": "Крепкое дерево."},
+    "Камень": {"type": "resource", "sell_price": 10, "desc": "Обычный камень."},
+    "Медь": {"type": "resource", "sell_price": 15, "desc": "Медная руда."},
+    "Железо": {"type": "resource", "sell_price": 25, "desc": "Железная руда."},
+    "Золото": {"type": "resource", "sell_price": 40, "desc": "Золотая руда."},
+    "Вольфрам": {"type": "resource", "sell_price": 60, "desc": "Вольфрамовая руда."},
+    "Паутина": {"type": "resource", "sell_price": 10, "desc": "Крепкая паутина."},
+    "Каменная кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает камень и медь."},
+    "Медная кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает медь, камень, железо."},
+    "Железная кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает железо, камень, медь, золото."},
+    "Золотая кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает золото, камень, медь, железо, вольфрам."},
+    "Вольфрамовая кирка": {"type": "tool", "price": 200, "sell_price": 100, "desc": "Добывает вольфрам, камень, медь, железо, золото."},
 }
 
 RECIPES = {
@@ -145,16 +161,20 @@ RECIPES = {
 
 LOCATIONS = {
     "Подземелье": {
-        "min_level": 1, "enemies": ["Гоблин", "Скелет"],
+        "min_level": 1, "enemies": ["Гоблин", "Скелет", "Паук"],
         "desc": "Сырое подземелье. Пахнет плесенью.",
     },
     "Лес": {
-        "min_level": 2, "enemies": ["Скелет", "Волк"],
+        "min_level": 2, "enemies": ["Скелет", "Волк", "Паук"],
         "desc": "Тёмный лес. Где-то воет волк.",
     },
     "Руины": {
-        "min_level": 4, "enemies": ["Орк", "Огр", "Тёмный маг"],
+        "min_level": 4, "enemies": ["Орк", "Огр", "Тёмный маг", "Паук", "Мать пауков"],
         "desc": "Древние руины. Воздух звенит от магии.",
+    },
+    "Город": {
+        "min_level": 1, "enemies": [],
+        "desc": "Шумный город. Здесь есть торговец и кузнец.",
     },
 }
 
@@ -189,7 +209,6 @@ def default_player(name: str):
         "quest": {
             "name": "Убить гоблина", "target": "Гоблин",
             "goal": 1, "progress": 0, "done": False,
-        "afk_rating": [0, 0],
         },
     }
 
@@ -256,7 +275,6 @@ def load_players():
             p.setdefault("pvp_losses", 0)
             p.setdefault("last_seen", 0)
             p.setdefault("awaiting_name", False)
-            p.setdefault("afk_rating", [0, 0])
             if "staff_gems" in p and p["staff_gems"]:
                 if not p.get("staff_gem"):
                     p["staff_gem"] = p["staff_gems"][0]
