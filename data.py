@@ -158,7 +158,7 @@ LOCATIONS = {
     },
 }
 
-DATA_FILE = "/tmp/data.json"
+DATA_FILE = "data.json"
 DEV_USER_ID = 5403965043
 players = {}
 
@@ -185,6 +185,7 @@ def default_player(name: str):
         "pvp_wins": 0,
         "pvp_losses": 0,
         "last_seen": 0,
+        "awaiting_name": False,
         "quest": {
             "name": "Убить гоблина", "target": "Гоблин",
             "goal": 1, "progress": 0, "done": False,
@@ -247,6 +248,7 @@ def load_players():
             p.setdefault("pvp_wins", 0)
             p.setdefault("pvp_losses", 0)
             p.setdefault("last_seen", 0)
+            p.setdefault("awaiting_name", False)
             if "staff_gems" in p and p["staff_gems"]:
                 if not p.get("staff_gem"):
                     p["staff_gem"] = p["staff_gems"][0]
@@ -256,13 +258,20 @@ def load_players():
 
 
 def save_players():
-    try:
-        tmp = DATA_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(players, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, DATA_FILE)
-    except Exception as e:
-        print("save_players error:", e)
+    tmp = DATA_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(players, f, ensure_ascii=False, indent=2)
+
+    delay = 0.05
+    for attempt in range(5):
+        try:
+            os.replace(tmp, DATA_FILE)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(delay)
+            delay *= 2
 
 
 def track_msg(p, msg):
