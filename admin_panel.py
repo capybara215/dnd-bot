@@ -29,7 +29,7 @@ def stats_choice_kb():
 def find_by_name(name: str):
     low = name.strip().lower()
     for uid, pl in players.items():
-        if pl.get("name", "").lower() == low:
+        if isinstance(pl, dict) and pl.get("name", "").lower() == low:
             return uid, pl
     return None, None
 
@@ -98,6 +98,8 @@ def register(dp):
             return
         lines = ["👥 Игроки:", ""]
         for uid, pl in players.items():
+            if not isinstance(pl, dict):
+                continue
             lines.append(f"{pl.get('name', '?')} — ID {uid}, ур. {pl.get('level', 1)}, 💰 {pl.get('gold', 0)}")
         if len(lines) == 2:
             lines.append("Пока никого.")
