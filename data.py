@@ -158,7 +158,7 @@ LOCATIONS = {
     },
 }
 
-DATA_FILE = "data.json"
+DATA_FILE = "/tmp/data.json"
 DEV_USER_ID = 5403965043
 players = {}
 
