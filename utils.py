@@ -86,31 +86,28 @@ def roll_player_attack(p, target=None, guaranteed_crit=False):
             dmg *= 1.2
             parts.append("💎🟠 янтарь ×1.2")
 
-    if p.get("relic") == "Амулет антизелени" and target and target["name"] in ("Гоблин", "Орк", "Огр"):
+    relic = p.get("relic")
+    if relic == "Амулет антизелени" and target and target["name"] in ("Гоблин", "Орк", "Огр"):
         dmg *= 1.1
-        parts.append("🔮 антизелень ×1.1")
+        parts.append("🧿 антизелень ×1.1")
+    if relic == "Амулет охотника" and target and target["name"] in ("Волк", "Скелет"):
+        dmg *= 1.15
+        parts.append("🧿 охотник ×1.15")
+    if relic == "Амулет берсерка" and p["hp"] < p["max_hp"] * 0.5:
+        dmg *= 1.2
+        parts.append("🧿 берсерк ×1.2")
+    if relic == "Амулет точности" and not is_crit and random.random() < 0.05:
+        is_crit = True
+        parts.append("🧿 точность: крит")
+    if relic == "Амулет казни" and target and target["max_hp"] and target["hp"] / target["max_hp"] < 0.25:
+        dmg *= 1.25
+        parts.append("🧿 казнь ×1.25")
 
     if active_buff(p, "rage"):
         dmg *= 1.5
         parts.append("🔥 ярость ×1.5")
 
     return int(dmg), is_crit, parts
-relic = p.get("relic")
-if relic == "Амулет охотника" and target and target["name"] in ("Волк", "Скелет"):
-    dmg *= 1.15
-    parts.append("🧿 охотник ×1.15")
-if relic == "Амулет берсерка" and p["hp"] < p["max_hp"] * 0.5:
-    dmg *= 1.2
-    parts.append("🧿 берсерк ×1.2")
-if relic == "Амулет точности":
-    # +5% к шансу крита — обрабатывается выше (в roll_weapon_damage), 
-    # нужно передавать crit_chance. Проще: is_crit = is_crit or random.random() < 0.05
-    if not is_crit and random.random() < 0.05:
-        is_crit = True
-        parts.append("🧿 точность: крит")
-if relic == "Амулет казни" and target and target["hp"] / target["max_hp"] < 0.25:
-    dmg *= 1.25
-    parts.append("🧿 казнь ×1.25")
 
 
 def format_breakdown(total, parts):
@@ -149,7 +146,7 @@ def roll_enemy_attack(enemy):
 
 
 def roll_potion_heal():
-    w = WEAPONS["Зелье регенерации"]
+    w = WEAPONS["Зелье восстановления"]
     return random.randint(w["heal_min"], w["heal_max"])
 
 
