@@ -13,6 +13,7 @@ def admin_panel_kb():
         [InlineKeyboardButton(text="📈 Изменить статы", callback_data="adm_panel:stats")],
         [InlineKeyboardButton(text="🗑 Удалить аккаунт", callback_data="adm_panel:delete")],
         [InlineKeyboardButton(text="👥 Список игроков", callback_data="adm_panel:list")],
+        [InlineKeyboardButton(text="🧹 Вайп", callback_data="adm_panel:wipe")],
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")],
     ])
 
@@ -22,6 +23,13 @@ def stats_choice_kb():
         [InlineKeyboardButton(text="⭐ Уровень", callback_data="adm_panel:stat:level")],
         [InlineKeyboardButton(text="💰 Золото", callback_data="adm_panel:stat:gold")],
         [InlineKeyboardButton(text="✨ XP", callback_data="adm_panel:stat:xp")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="adm_panel")],
+    ])
+
+
+def wipe_confirm_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Да, сбросить всё", callback_data="adm_panel:wipe:yes")],
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="adm_panel")],
     ])
 
@@ -105,6 +113,28 @@ def register(dp):
             lines.append("Пока никого.")
         await callback.answer()
         await safe_edit(callback.message, "\n".join(lines), admin_panel_kb())
+
+    @dp.callback_query(F.data == "adm_panel:wipe")
+    async def cb_wipe(callback: CallbackQuery):
+        if callback.from_user.id != DEV_USER_ID:
+            await callback.answer("Нет доступа", show_alert=True)
+            return
+        await callback.answer()
+        await safe_edit(
+            callback.message,
+            "🧹 Вайп\n\nУдалить ВСЕХ игроков и их прогресс? Это необратимо.",
+            wipe_confirm_kb(),
+        )
+
+    @dp.callback_query(F.data == "adm_panel:wipe:yes")
+    async def cb_wipe_yes(callback: CallbackQuery):
+        if callback.from_user.id != DEV_USER_ID:
+            await callback.answer("Нет доступа", show_alert=True)
+            return
+        players.clear()
+        save_players()
+        await callback.answer("Все данные сброшены")
+        await safe_edit(callback.message, "🧹 Вайп выполнен. Все игроки удалены.", admin_panel_kb())
 
     @dp.message(F.text & ~F.text.startswith("/"))
     async def handle_admin_input(message: Message):
