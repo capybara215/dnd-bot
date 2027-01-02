@@ -47,6 +47,8 @@ def item_icon(item):
         return "🔮"
     if w.get("type") == "tool":
         return "⛏️"
+    if item.startswith("Амулет"):
+        return "🧿" 
     if w.get("type") == "book":
         return "📖"
     return "🗡"
