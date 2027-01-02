@@ -24,6 +24,7 @@ def register(dp):
         if p is None:
             await callback.answer("Сначала /start", show_alert=True)
             return
+        await callback.answer()
 
         now = time.time()
         uid = callback.from_user.id
@@ -49,5 +50,4 @@ def register(dp):
             if wait > 0:
                 lines.append(f"\n⏳ Следующий схрон через {wait // 60} мин {wait % 60} сек.")
 
-        await callback.answer()
         await safe_edit(callback.message, "\n".join(lines), quests_kb(p))
