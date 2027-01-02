@@ -50,6 +50,7 @@ book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
 craft.register(dp)
+mining.register(dp)
 
 awaiting_new = set()
 
