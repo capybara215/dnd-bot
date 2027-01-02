@@ -19,21 +19,32 @@ GEM_ICONS = {
     "Солнечный камень": "💎☀️",
 }
 
+ITEM_ICONS = {
+    "Трава": "🌿",
+    "Гриб": "🍄",
+    "Фрукт": "🍎",
+    "Мох": "🌱",
+    "Дерево": "🪵",
+    "Камень": "🪨",
+    "Медь": "🪨🟠",
+    "Железо": "🪨🔘",
+    "Золото": "🪨🟡",
+    "Вольфрам": "🪨⚪",
+    "Паутина": "🕸️",
+    "Древний посох": "🪄",
+}
+
 
 def item_icon(item):
     w = WEAPONS.get(item, {})
-    if item == "Древний посох":
-        return "🪄"
+    if item in ITEM_ICONS:
+        return ITEM_ICONS[item]
     if item in GEM_ICONS:
         return GEM_ICONS[item]
     if w.get("type") == "consumable":
         return "🧪"
     if w.get("type") == "relic" or w.get("relic"):
         return "🔮"
-    if w.get("type") == "reagent":
-        return "🌿"
-    if w.get("type") == "resource":
-        return "🪵"
     if w.get("type") == "tool":
         return "⛏️"
     if w.get("type") == "book":
