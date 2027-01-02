@@ -36,6 +36,8 @@ ITEM_ICONS = {
 
 
 def item_icon(item):
+    if item.startswith("Амулет"):
+        return "🧿"
     w = WEAPONS.get(item, {})
     if item in ITEM_ICONS:
         return ITEM_ICONS[item]
@@ -47,8 +49,6 @@ def item_icon(item):
         return "🔮"
     if w.get("type") == "tool":
         return "⛏️"
-    if item.startswith("Амулет"):
-        return "🧿" 
     if w.get("type") == "book":
         return "📖"
     return "🗡"
