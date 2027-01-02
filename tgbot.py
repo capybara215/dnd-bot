@@ -36,6 +36,7 @@ logging.basicConfig(level=logging.INFO)
 bot = Bot(token="9011867379:AAH4QlNY5dtMRlgPodBFKfknH3UwTGuJWs8")
 dp = Dispatcher()
 
+# регистрируем всё, кроме admin_panel (его — после handle_name)
 stats.register(dp)
 shop.register(dp)
 arena.register(dp)
@@ -49,8 +50,9 @@ forest.register(dp)
 book.register(dp)
 cauldron.register(dp)
 pvp.register(dp)
-craft.register(dp)
 mining.register(dp)
+city.register(dp)
+craft.register(dp)
 
 awaiting_new = set()
 
@@ -136,7 +138,7 @@ async def handle_name(message: Message):
     track_msg(p, msg)
 
 
-# Регистрируем админ-панель ПОСЛЕ handle_name, чтобы handle_name был раньше в цепочке
+# admin_panel — ПОСЛЕ handle_name, чтобы текстовые хендлеры не перехватывались
 admin_panel.register(dp)
 
 
