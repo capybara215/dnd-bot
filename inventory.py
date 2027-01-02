@@ -39,12 +39,12 @@ def item_icon(item):
     if item.startswith("Амулет"):
         return "🧿"
     w = WEAPONS.get(item, {})
+    if w.get("type") == "consumable":
+        return "🧪"
     if item in ITEM_ICONS:
         return ITEM_ICONS[item]
     if item in GEM_ICONS:
         return GEM_ICONS[item]
-    if w.get("type") == "consumable":
-        return "🧪"
     if w.get("type") == "relic" or w.get("relic"):
         return "🔮"
     if w.get("type") == "tool":
@@ -52,7 +52,6 @@ def item_icon(item):
     if w.get("type") == "book":
         return "📖"
     return "🗡"
-
 
 def inventory_kb(p):
     rows = []
