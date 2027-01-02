@@ -25,28 +25,73 @@ WEAPONS = {
     },
     # --- РАСХОДНИКИ ---
     "Копьё": {
-        "type": "consumable", "price": 25,
-        "effect": "crit_weapon",
-    },
-    "Зелье регенерации": {
-        "type": "consumable", "price": 20,
-        "effect": "heal", "heal_min": 50, "heal_max": 75,
-    },
-    "Эликсир ярости": {
-        "type": "consumable", "price": 45,
-        "effect": "buff", "buff_type": "rage", "buff_turns": 3,
-        "desc": "+50% урона на 3 хода.",
-    },
-    "Эликсир каменной кожи": {
-        "type": "consumable", "price": 45,
-        "effect": "buff", "buff_type": "stone", "buff_turns": 3,
-        "desc": "-50% входящего урона на 3 хода.",
-    },
-    "Эликсир регенерации": {
-        "type": "consumable", "price": 45,
-        "effect": "buff", "buff_type": "regen", "buff_turns": 3,
-        "desc": "+10 HP в начале каждого хода (3 хода).",
-    },
+    "type": "consumable", "price": 25,
+    "effect": "crit_weapon",
+},
+"Зелье восстановления": {
+    "type": "consumable", "price": 20,
+    "effect": "heal", "heal_min": 50, "heal_max": 75,
+},
+"Зелье ярости": {
+    "type": "consumable", "price": 45,
+    "effect": "buff", "buff_type": "rage", "buff_turns": 3,
+    "desc": "+50% урона на 3 хода.",
+},
+"Зелье каменной кожи": {
+    "type": "consumable", "price": 45,
+    "effect": "buff", "buff_type": "stone", "buff_turns": 3,
+    "desc": "-50% входящего урона на 3 хода.",
+},
+"Зелье регенерации": {
+    "type": "consumable", "price": 45,
+    "effect": "buff", "buff_type": "regen", "buff_turns": 3,
+    "desc": "+10 HP в начале каждого хода (3 хода).",
+},
+# --- АМУЛЕТЫ ---
+"Амулет антизелени": {
+    "type": "relic", "effect": "green_bonus", "sell_price": 1000,
+    "desc": "+10% урона по гоблинам, оркам и ограм.",
+},
+"Амулет охотника": {
+    "type": "relic", "effect": "hunter_bonus", "sell_price": 1000,
+    "desc": "+15% урона по волкам и скелетам.",
+},
+"Амулет стойкости": {
+    "type": "relic", "effect": "fortitude", "sell_price": 1000,
+    "desc": "-10% входящего урона.",
+},
+"Амулет берсерка": {
+    "type": "relic", "effect": "berserk", "sell_price": 1000,
+    "desc": "+20% урона, если у тебя меньше 50% HP.",
+},
+"Амулет удачи": {
+    "type": "relic", "effect": "luck_shelter", "sell_price": 1000,
+    "desc": "+10% к шансу появления комнаты с реликвией в схронах.",
+},
+"Амулет алхимика": {
+    "type": "relic", "effect": "alchemist", "sell_price": 1000,
+    "desc": "Зелья работают на 20% эффективнее.",
+},
+"Амулет точности": {
+    "type": "relic", "effect": "accuracy", "sell_price": 1000,
+    "desc": "+5% к шансу крита.",
+},
+"Амулет казни": {
+    "type": "relic", "effect": "execution", "sell_price": 1000,
+    "desc": "+25% урона по врагам с HP ниже 25%.",
+},
+"Амулет вампира": {
+    "type": "relic", "effect": "vampire", "sell_price": 1000,
+    "desc": "10% нанесённого урона возвращается в HP.",
+},
+"Амулет щита": {
+    "type": "relic", "effect": "shield", "sell_price": 1000,
+    "desc": "10% шанс заблокировать удар врага.",
+},
+"Амулет собирателя": {
+    "type": "relic", "effect": "collector", "sell_price": 1000,
+    "desc": "Если сбор реагентов длился больше 5 минут, в конце один из реагентов умножается на 1.1–2.",
+},
     # --- ВРАЖЕСКОЕ ОРУЖИЕ (без цены) ---
     "Ржавый кинжал": {
         "type": "weapon", "dmg_min": 4, "dmg_max": 12,
