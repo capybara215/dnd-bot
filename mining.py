@@ -92,7 +92,7 @@ def mining_kb():
 def mining_menu_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⛏️ Добыча руды", callback_data="mining:start")],
-        [InlineKeyboardButton(text="⬅️ Назад", callback_data="locations")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="menu")],
     ])
 
 
